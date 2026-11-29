@@ -316,11 +316,16 @@ namespace KyraFiles.App.Utils.Shell
 			return new ReadOnlySpan<char>(className, length).SequenceEqual("CabinetWClass");
 		}
 
-		private static bool IsDefaultFileManager()
+		/// <summary>
+		/// Whether folders open in KyraFiles: through the launcher (Settings) or the app alias (installer task).
+		/// </summary>
+		public static bool IsDefaultFileManager()
 		{
 			using var subkey = Registry.ClassesRoot.OpenSubKey(@"Folder\shell\open\command");
 			var command = subkey?.GetValue(string.Empty) as string;
-			return (command?.Contains("KyraFiles.App.Launcher.exe", StringComparison.OrdinalIgnoreCase) ?? false) || (command?.Contains("KyraFiles.App.Launcher.exe", StringComparison.OrdinalIgnoreCase) ?? false);
+			return !string.IsNullOrEmpty(command) &&
+				(command.Contains("KyraFiles.App.Launcher.exe", StringComparison.OrdinalIgnoreCase) ||
+				command.Contains(@"\WindowsApps\kyrafiles.exe", StringComparison.OrdinalIgnoreCase));
 		}
 
 		private static void Restore(nint window, int extendedStyle)

@@ -83,7 +83,7 @@ namespace KyraFiles.App.ViewModels.Settings
 
 			try
 			{
-				var regFile = Path.Combine(destFolder, IsSetAsDefaultFileManager ? "SetFilesAsDefault.reg" : "UnsetFilesAsDefault.reg");
+				var regFile = Path.Combine(destFolder, IsSetAsDefaultFileManager ? "SetKyraFilesAsDefault.reg" : "UnsetKyraFilesAsDefault.reg");
 				using var regProcess = Process.Start(new ProcessStartInfo("reg.exe", @$"import ""{regFile}""") { CreateNoWindow = true, UseShellExecute = false });
 				if (regProcess is not null)
 					await regProcess.WaitForExitAsync();
@@ -271,12 +271,7 @@ namespace KyraFiles.App.ViewModels.Settings
 		}
 
 		private bool DetectIsSetAsDefaultFileManager()
-		{
-			using var subkey = Registry.ClassesRoot.OpenSubKey(@"Folder\shell\open\command");
-			var command = (string?)subkey?.GetValue(string.Empty);
-
-			return !string.IsNullOrEmpty(command) && (command.Contains("KyraFiles.App.Launcher.exe") || command.Contains("KyraFiles.App.Launcher.exe"));
-		}
+			=> ExplorerWindowRedirector.IsDefaultFileManager();
 
 		private bool DetectIsSetAsOpenFileDialog()
 		{

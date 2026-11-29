@@ -2,7 +2,6 @@
 // Licensed under the MIT License.
 
 using KyraFiles.Shared.Helpers;
-using Microsoft.Win32;
 using System.Windows.Input;
 using Windows.ApplicationModel;
 using Windows.ApplicationModel.DataTransfer;
@@ -171,13 +170,8 @@ namespace KyraFiles.App.ViewModels.Settings
 		{
 			await Launcher.LaunchFolderAsync(ApplicationData.Current.LocalFolder).AsTask();
 
-			// TODO: Move this to an application service
-			// Detect if Files is set as the default file manager
-			using var subkey = Registry.ClassesRoot.OpenSubKey(@"Folder\shell\open\command");
-			var command = (string?)subkey?.GetValue(string.Empty);
-
-			// Close the settings dialog if Files is the default file manager
-			if (!string.IsNullOrEmpty(command) && (command.Contains("KyraFiles.App.Launcher.exe") || command.Contains("KyraFiles.App.Launcher.exe")))
+			// Close the settings dialog if KyraFiles is the default file manager
+			if (ExplorerWindowRedirector.IsDefaultFileManager())
 				UIHelpers.CloseAllDialogs();
 
 			return true;

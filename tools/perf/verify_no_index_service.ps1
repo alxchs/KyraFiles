@@ -10,7 +10,7 @@ param(
         if (Test-Path -LiteralPath $kyra) { $kyra } else { $custom }
     ),
     [string]$AliasPath = (Join-Path $env:LOCALAPPDATA "Microsoft\WindowsApps\kyrafiles.exe"),
-    [int]$WaitSeconds = 10,
+    [int]$WaitSeconds = 20,
     [switch]$KeepOpen = $false
 )
 

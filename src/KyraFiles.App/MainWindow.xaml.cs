@@ -26,6 +26,8 @@ namespace KyraFiles.App
 
 		private bool CanWindowToFront { get; set; } = true;
 		private readonly Lock _canWindowToFrontLock = new();
+		// Serializa ativações concorrentes (F035 AC-1) para que navegações de linha de comando nunca sobrescrevam abas.
+		private readonly SemaphoreSlim _activationGate = new(1, 1);
 
 		protected override bool PersistPlacement => true;
 
@@ -56,8 +58,31 @@ namespace KyraFiles.App
 			rootFrame?.Navigate(typeof(SplashScreenPage));
 		}
 
+		private static async Task NavigateToMainPageAndWaitAsync(Frame rootFrame, object? parameter)
+		{
+			MainPageViewModel.PrepareStartupTabsSignal();
+			var navOk = rootFrame.Navigate(typeof(MainPage), parameter, new SuppressNavigationTransitionInfo());
+			if (navOk)
+				await MainPageViewModel.StartupTabsLoadedTask.WithTimeoutAsync(TimeSpan.FromSeconds(5));
+			App.Logger?.LogInformation($"F035 NavMainPage: navOk={navOk}, completed={MainPageViewModel.StartupTabsLoadedTask.IsCompleted}, tabs={MainPageViewModel.AppInstances.Count}");
+		}
+
 		[DynamicWindowsRuntimeCast(typeof(OverlappedPresenter))]
 		public async Task InitializeApplicationAsync(object? activatedEventArgs)
+		{
+			await _activationGate.WaitAsync();
+			try
+			{
+				await InitializeApplicationCoreAsync(activatedEventArgs);
+			}
+			finally
+			{
+				_activationGate.Release();
+			}
+		}
+
+		[DynamicWindowsRuntimeCast(typeof(OverlappedPresenter))]
+		private async Task InitializeApplicationCoreAsync(object? activatedEventArgs)
 		{
 			var rootFrame = EnsureWindowIsInitialized();
 
@@ -84,7 +109,7 @@ namespace KyraFiles.App
 						// WINUI3: When launching from commandline the argument is not ICommandLineActivatedEventArgs (#10370)
 						var ppm = CommandLineParser.ParseUntrustedCommands(launchArgs.Arguments);
 						if (ppm.IsEmpty())
-							rootFrame.Navigate(typeof(MainPage), null, new SuppressNavigationTransitionInfo());
+							await NavigateToMainPageAndWaitAsync(rootFrame, null);
 						else
 							await InitializeFromCmdLineArgsAsync(rootFrame, ppm, Program.ConsumeLaunchCwd());
 					}
@@ -92,7 +117,7 @@ namespace KyraFiles.App
 					{
 						// When the navigation stack isn't restored navigate to the first page,
 						// configuring the new page by passing required information as a navigation parameter
-						rootFrame.Navigate(typeof(MainPage), launchArgs.Arguments, new SuppressNavigationTransitionInfo());
+						await NavigateToMainPageAndWaitAsync(rootFrame, launchArgs.Arguments);
 					}
 					else if (!(string.IsNullOrEmpty(launchArgs.Arguments) && MainPageViewModel.AppInstances.Count > 0))
 					{
@@ -103,7 +128,7 @@ namespace KyraFiles.App
 					}
 					else
 					{
-						rootFrame.Navigate(typeof(MainPage), null, new SuppressNavigationTransitionInfo());
+						await NavigateToMainPageAndWaitAsync(rootFrame, null);
 					}
 					break;
 
@@ -111,7 +136,7 @@ namespace KyraFiles.App
 					var launchInfo = ProtocolUriParser.Parse(eventArgs.Uri);
 					if (launchInfo.Action == ProtocolAction.Home || string.IsNullOrWhiteSpace(launchInfo.TargetValue))
 					{
-						rootFrame.Navigate(typeof(MainPage), null, new SuppressNavigationTransitionInfo());
+						await NavigateToMainPageAndWaitAsync(rootFrame, null);
 
 						// Bring to foreground (#14730)
 						Win32Helper.BringToForegroundEx(new(WindowHandle));
@@ -136,26 +161,24 @@ namespace KyraFiles.App
 						switch (launchInfo.Action)
 						{
 							case ProtocolAction.Tab:
-								rootFrame.Navigate(typeof(MainPage),
-									new MainPageNavigationArguments() { Parameter = TabBarItemParameter.Deserialize(unescapedValue), IgnoreStartupSettings = true },
-									new SuppressNavigationTransitionInfo());
+								await NavigateToMainPageAndWaitAsync(rootFrame,
+									new MainPageNavigationArguments() { Parameter = TabBarItemParameter.Deserialize(unescapedValue), IgnoreStartupSettings = true });
 								break;
 
 							case ProtocolAction.Folder:
-								rootFrame.Navigate(typeof(MainPage),
-									new MainPageNavigationArguments() { Parameter = unescapedValue, IgnoreStartupSettings = true },
-									new SuppressNavigationTransitionInfo());
+								await NavigateToMainPageAndWaitAsync(rootFrame,
+									new MainPageNavigationArguments() { Parameter = unescapedValue, IgnoreStartupSettings = true });
 								break;
 
 							case ProtocolAction.Cmd:
 								var ppm = CommandLineParser.ParseUntrustedCommands(unescapedValue);
 								if (ppm.IsEmpty())
-									rootFrame.Navigate(typeof(MainPage), null, new SuppressNavigationTransitionInfo());
+									await NavigateToMainPageAndWaitAsync(rootFrame, null);
 								else
 									await InitializeFromCmdLineArgsAsync(rootFrame, ppm, Environment.CurrentDirectory);
 								break;
 							default:
-								rootFrame.Navigate(typeof(MainPage), null, new SuppressNavigationTransitionInfo());
+								await NavigateToMainPageAndWaitAsync(rootFrame, null);
 								break;
 						}
 
@@ -177,7 +200,7 @@ namespace KyraFiles.App
 					}
 					else
 					{
-						rootFrame.Navigate(typeof(MainPage), null, new SuppressNavigationTransitionInfo());
+						await NavigateToMainPageAndWaitAsync(rootFrame, null);
 					}
 					break;
 
@@ -194,7 +217,7 @@ namespace KyraFiles.App
 						{
 							// When the navigation stack isn't restored navigate to the first page,
 							// configuring the new page by passing required information as a navigation parameter
-							rootFrame.Navigate(typeof(MainPage), fileArgs.Files.First().Path, new SuppressNavigationTransitionInfo());
+							await NavigateToMainPageAndWaitAsync(rootFrame, fileArgs.Files.First().Path);
 							index = 1;
 						}
 						else
@@ -212,7 +235,7 @@ namespace KyraFiles.App
 					{
 						App.Logger.LogWarning(ex, "Failed to open files.");
 						if (rootFrame.Content is null || rootFrame.Content is SplashScreenPage || !MainPageViewModel.AppInstances.Any())
-							rootFrame.Navigate(typeof(MainPage), null, new SuppressNavigationTransitionInfo());
+							await NavigateToMainPageAndWaitAsync(rootFrame, null);
 						else
 							Win32Helper.BringToForegroundEx(new(WindowHandle));
 					}
@@ -220,12 +243,12 @@ namespace KyraFiles.App
 
 				case IStartupTaskActivatedEventArgs startupArgs:
 					// Just launch the app with no arguments
-					rootFrame.Navigate(typeof(MainPage), null, new SuppressNavigationTransitionInfo());
+					await NavigateToMainPageAndWaitAsync(rootFrame, null);
 					break;
 
 				default:
 					// Just launch the app with no arguments
-					rootFrame.Navigate(typeof(MainPage), null, new SuppressNavigationTransitionInfo());
+					await NavigateToMainPageAndWaitAsync(rootFrame, null);
 					break;
 			}
 
@@ -237,22 +260,30 @@ namespace KyraFiles.App
 		/// </summary>
 		public async Task OpenFromExplorerAsync(string path, string? selectItem)
 		{
-			// Wake the instance parked in the background; its window is shown below
-			SafetyExtensions.IgnoreExceptions(() => Program.Pool?.Release());
+			await _activationGate.WaitAsync();
+			try
+			{
+				// Wake the instance parked in the background; its window is shown below
+				SafetyExtensions.IgnoreExceptions(() => Program.Pool?.Release());
 
-			var rootFrame = EnsureWindowIsInitialized();
-			if (rootFrame is null)
-				return;
+				var rootFrame = EnsureWindowIsInitialized();
+				if (rootFrame is null)
+					return;
 
-			SystemBackdrop ??= new AppSystemBackdrop();
+				SystemBackdrop ??= new AppSystemBackdrop();
 
-			// SelectItem alone opens the parent folder with the item selected
-			var commands = string.IsNullOrEmpty(selectItem)
-				? new ParsedCommands { new() { Type = ParsedCommandType.OpenPath, Args = [path] } }
-				: new ParsedCommands { new() { Type = ParsedCommandType.SelectItem, Args = [selectItem] } };
+				// SelectItem alone opens the parent folder with the item selected
+				var commands = string.IsNullOrEmpty(selectItem)
+					? new ParsedCommands { new() { Type = ParsedCommandType.OpenPath, Args = [path] } }
+					: new ParsedCommands { new() { Type = ParsedCommandType.SelectItem, Args = [selectItem] } };
 
-			await InitializeFromCmdLineArgsAsync(rootFrame, commands);
-			ShowAndRestoreWindow();
+				await InitializeFromCmdLineArgsAsync(rootFrame, commands);
+				ShowAndRestoreWindow();
+			}
+			finally
+			{
+				_activationGate.Release();
+			}
 		}
 
 		[DynamicWindowsRuntimeCast(typeof(OverlappedPresenter))]
@@ -260,19 +291,40 @@ namespace KyraFiles.App
 		{
 			// KyraFiles (F035 AC-5): acorda o semaforo de estacionamento caso a instancia tenha sido reativada via AppInstance
 			SafetyExtensions.IgnoreExceptions(() => Program.Pool?.Release());
+			MemoryTrimHelper.CancelPendingTrim();
+			AppMemoryHelper.NotifyActivity();
+			App.AppModel.IsMainWindowClosed = false;
 
 			var appWindow = AppWindow;
 			if (appWindow is null)
 				return;
 
-			if (!appWindow.IsVisible)
+			var wasVisible = appWindow.IsVisible;
+			if (!wasVisible)
 				appWindow.Show();
 
-			if (Windows.Win32.PInvoke.IsIconic(new(WindowHandle)) && appWindow.Presenter is OverlappedPresenter overlapped)
+			var hwnd = new HWND(WindowHandle);
+			var isIconic = Windows.Win32.PInvoke.IsIconic(hwnd);
+			if (isIconic && appWindow.Presenter is OverlappedPresenter overlapped)
 				overlapped.Restore();
 
-			Activate();
-			Win32Helper.BringToForegroundEx(new(WindowHandle));
+			if (!wasVisible || isIconic || Windows.Win32.PInvoke.GetForegroundWindow() != hwnd)
+			{
+				Activate();
+				Win32Helper.BringToForegroundEx(hwnd);
+
+				if ((!wasVisible || isIconic) &&
+					Windows.Win32.PInvoke.GetForegroundWindow() is var fgNow &&
+					fgNow != HWND.Null &&
+					fgNow != hwnd)
+				{
+					DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Normal, () =>
+					{
+						if (!App.AppModel.IsMainWindowClosed && Windows.Win32.PInvoke.GetForegroundWindow() != hwnd)
+							Win32Helper.BringToForegroundEx(hwnd);
+					});
+				}
+			}
 		}
 
 		private async Task EnsureContentHasKeyboardFocusAsync()
@@ -353,16 +405,8 @@ namespace KyraFiles.App
 
 				if (rootFrame.Content is MainPage)
 				{
-					// F035 (AC-1/AC-2): se MainPage acabou de navegar e ainda cria a primeira aba, aguarda StartupTabsLoadedTask
-					// antes de decidir entre AddNewTabByParamAsync e Navigate(MainPage), evitando sobrescrever abas concorrentes.
-					if (!MainPageViewModel.AppInstances.Any())
-						await MainPageViewModel.StartupTabsLoadedTask.WithTimeoutAsync(TimeSpan.FromSeconds(5));
-
 					if (MainPageViewModel.AppInstances.Any())
 					{
-						// Bring to foreground (#14730)
-						Win32Helper.BringToForegroundEx(new(WindowHandle));
-
 						var existingTabIndex = MainPageViewModel.AppInstances
 							.Select((tabItem, idx) => new { tabItem, idx })
 							.FirstOrDefault(x =>
@@ -376,10 +420,10 @@ namespace KyraFiles.App
 							await NavigationHelpers.AddNewTabByParamAsync(typeof(ShellPanesPage), paneNavigationArgs);
 					}
 					else
-						rootFrame.Navigate(typeof(MainPage), paneNavigationArgs, new SuppressNavigationTransitionInfo());
+						await NavigateToMainPageAndWaitAsync(rootFrame, paneNavigationArgs);
 				}
 				else
-					rootFrame.Navigate(typeof(MainPage), paneNavigationArgs, new SuppressNavigationTransitionInfo());
+					await NavigateToMainPageAndWaitAsync(rootFrame, paneNavigationArgs);
 			}
 
 			// KyraFiles: a file dialog instance must know it is one before its first tab opens (F012 T7)

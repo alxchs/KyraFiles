@@ -1,6 +1,7 @@
 // Copyright (c) 2024 KyraFiles contributors
 // Licensed under the MIT License. See the LICENSE.
 
+using Microsoft.Extensions.Logging;
 using System.Runtime.InteropServices;
 using Windows.Win32;
 using Windows.Win32.UI.WindowsAndMessaging;
@@ -34,17 +35,33 @@ namespace KyraFiles.App.Helpers
 			if (hCurWnd == hWnd)
 				return;
 
+			if (PInvoke.IsIconic(hWnd))
+				PInvoke.ShowWindow(hWnd, SHOW_WINDOW_CMD.SW_RESTORE);
+
 			var dwMyID = PInvoke.GetCurrentThreadId();
 			var dwCurID = PInvoke.GetWindowThreadProcessId(hCurWnd);
 			var attached = dwCurID != 0 && dwCurID != dwMyID && PInvoke.AttachThreadInput(dwCurID, dwMyID, true);
 
 			PInvoke.SetWindowPos(hWnd, (Windows.Win32.Foundation.HWND)(-1), 0, 0, 0, 0, SET_WINDOW_POS_FLAGS.SWP_NOSIZE | SET_WINDOW_POS_FLAGS.SWP_NOMOVE);
 			PInvoke.SetWindowPos(hWnd, (Windows.Win32.Foundation.HWND)(-2), 0, 0, 0, 0, SET_WINDOW_POS_FLAGS.SWP_SHOWWINDOW | SET_WINDOW_POS_FLAGS.SWP_NOSIZE | SET_WINDOW_POS_FLAGS.SWP_NOMOVE);
-			PInvoke.SetForegroundWindow(hWnd);
+			var br = PInvoke.BringWindowToTop(hWnd);
+			var fgSet = PInvoke.SetForegroundWindow(hWnd);
 			PInvoke.SetFocus(hWnd);
 			PInvoke.SetActiveWindow(hWnd);
 			if (attached)
 				PInvoke.AttachThreadInput(dwCurID, dwMyID, false);
+
+			var fgAfter = PInvoke.GetForegroundWindow();
+			if (fgAfter != hWnd)
+			{
+				PInvoke.SwitchToThisWindow(hWnd, true);
+				var fgFinal = PInvoke.GetForegroundWindow();
+				if (fgFinal != hWnd)
+				{
+					App.Logger?.LogInformation(
+						$"BringToForegroundEx miss: hWnd=0x{(nint)hWnd.Value:X}, curFg=0x{(nint)hCurWnd.Value:X}, dwCurID={dwCurID}, dwMyID={dwMyID}, attached={attached}, br={br}, fgSet={fgSet}, fgAfter=0x{(nint)fgAfter.Value:X}, fgFinal=0x{(nint)fgFinal.Value:X}");
+				}
+			}
 		}
 
 		/// <summary>

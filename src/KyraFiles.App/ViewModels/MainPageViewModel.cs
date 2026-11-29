@@ -1,4 +1,4 @@
-﻿// Copyright (c) KyraFiles contributors
+// Copyright (c) KyraFiles contributors
 // Licensed under the MIT License.
 
 using KyraFiles.App.ViewModels.Help;
@@ -43,6 +43,17 @@ namespace KyraFiles.App.ViewModels
 		/// Gets a task that completes once the startup tabs have been added.
 		/// </summary>
 		public static Task StartupTabsLoadedTask => startupTabsTcs.Task;
+
+		/// <summary>
+		/// Garante um sinal limpo antes de navegar para MainPage, evitando corrida entre múltiplas ativações.
+		/// </summary>
+		internal static void PrepareStartupTabsSignal()
+		{
+			if (startupTabsTcs.Task.IsCompleted)
+				startupTabsTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
+		}
+
+		private static bool _initialResourcesLoaded;
 
 		public List<ITabBar> MultitaskingControls { get; } = [];
 
@@ -264,8 +275,7 @@ namespace KyraFiles.App.ViewModels
 				ignoreStartupSettings = true;
 
 			// Re-arm the signal when tabs load again after closing to the background
-			if (startupTabsTcs.Task.IsCompleted)
-				startupTabsTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
+			PrepareStartupTabsSignal();
 
 			try
 			{
@@ -366,13 +376,22 @@ namespace KyraFiles.App.ViewModels
 				startupTabsTcs.TrySetResult();
 			}
 
-			// Load the app theme resources
-			ResourcesService.LoadAppResources(AppearanceSettingsService);
+			if (!_initialResourcesLoaded)
+			{
+				_initialResourcesLoaded = true;
 
-			await Task.WhenAll(
-				DrivesViewModel.UpdateDrivesAsync(),
-				NetworkService.UpdateComputersAsync(),
-				NetworkService.UpdateShortcutsAsync());
+				// Load the app theme resources once; cached MainPage resumes keep theme dictionaries
+				ResourcesService.LoadAppResources(AppearanceSettingsService);
+
+				await Task.WhenAll(
+					DrivesViewModel.UpdateDrivesAsync(),
+					NetworkService.UpdateComputersAsync(),
+					NetworkService.UpdateShortcutsAsync());
+			}
+			else if (DrivesViewModel.Drives.Count == 0)
+			{
+				await DrivesViewModel.UpdateDrivesAsync();
+			}
 		}
 
 		// F032: pinned tabs come back on every start, even when the rest of the last session does not

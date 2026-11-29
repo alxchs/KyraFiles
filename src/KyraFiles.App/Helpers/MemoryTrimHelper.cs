@@ -1,8 +1,7 @@
-﻿// Copyright (c) KyraFiles contributors
+// Copyright (c) KyraFiles contributors
 // Licensed under the MIT License.
 
 using System.Diagnostics;
-using System.Runtime;
 using KyraFiles.App.Utils.Storage.Operations;
 using Windows.Win32;
 using Windows.Win32.Foundation;
@@ -91,15 +90,14 @@ namespace KyraFiles.App.Helpers
 
 				if (forceFullGc)
 				{
-					GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce;
-					GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, true, true);
-					GC.WaitForPendingFinalizers();
-					GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, true, true);
+					// Never run blocking GC or WaitForPendingFinalizers on a background thread in WinUI 3:
+					// ReferenceTrackerNativeObjectWrapper finalizers synchronize with the UI thread and can deadlock.
+					// GCCollectionMode.Default allows non-blocking collection (Aggressive requires blocking: true).
+					GC.Collect(GC.MaxGeneration, GCCollectionMode.Default, false, false);
 				}
 				else
 				{
 					GC.Collect(2, GCCollectionMode.Optimized, false, false);
-					GC.WaitForPendingFinalizers();
 				}
 
 				if (cancellationToken.IsCancellationRequested)

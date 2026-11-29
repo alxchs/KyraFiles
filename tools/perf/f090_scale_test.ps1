@@ -68,6 +68,8 @@ public static class F090CaptureHelper {
         public int Bottom;
     }
 
+    public delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
@@ -75,6 +77,74 @@ public static class F090CaptureHelper {
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool PrintWindow(IntPtr hwnd, IntPtr hdcBlt, uint nFlags);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern IntPtr OpenDesktop(string lpszDesktop, uint dwFlags, bool fInherit, uint dwDesiredAccess);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool SetThreadDesktop(IntPtr hDesktop);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool CloseDesktop(IntPtr hDesktop);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
+
+    [DllImport("user32.dll")]
+    public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
+
+    [DllImport("user32.dll", CharSet = CharSet.Auto)]
+    public static extern int GetClassName(IntPtr hWnd, System.Text.StringBuilder lpString, int nMaxCount);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool IsWindowVisible(IntPtr hWnd);
+
+    public static IntPtr FindMainWindowOnDefault(int targetPid) {
+        IntPtr found = IntPtr.Zero;
+        EnumWindows((hWnd, lp) => {
+            uint pid;
+            GetWindowThreadProcessId(hWnd, out pid);
+            if (pid == (uint)targetPid && IsWindowVisible(hWnd)) {
+                var sb = new System.Text.StringBuilder(256);
+                GetClassName(hWnd, sb, 256);
+                if (sb.ToString() == "WinUIDesktopWin32WindowClass") {
+                    found = hWnd;
+                    return false;
+                }
+            }
+            return true;
+        }, IntPtr.Zero);
+        if (found != IntPtr.Zero) return found;
+
+        var t = new System.Threading.Thread(() => {
+            IntPtr hDesk = OpenDesktop("Default", 0, false, 0x01FF);
+            if (hDesk != IntPtr.Zero) {
+                if (SetThreadDesktop(hDesk)) {
+                    EnumWindows((hWnd, lp) => {
+                        uint pid;
+                        GetWindowThreadProcessId(hWnd, out pid);
+                        if (pid == (uint)targetPid && IsWindowVisible(hWnd)) {
+                            var sb = new System.Text.StringBuilder(256);
+                            GetClassName(hWnd, sb, 256);
+                            if (sb.ToString() == "WinUIDesktopWin32WindowClass") {
+                                found = hWnd;
+                                return false;
+                            }
+                        }
+                        return true;
+                    }, IntPtr.Zero);
+                }
+                CloseDesktop(hDesk);
+            }
+        });
+        t.Start();
+        t.Join();
+        return found;
+    }
 
     public static bool SaveWindowCapture(IntPtr hwnd, string outputPath, out int width, out int height) {
         width = 0;
@@ -128,18 +198,27 @@ try {
         Set-UiScaleSetting -percent $scale
 
         $swLaunch = [System.Diagnostics.Stopwatch]::StartNew()
-        Start-Process explorer.exe -ArgumentList $aumid | Out-Null
+        $aliasExe = Join-Path $env:LOCALAPPDATA "Microsoft\WindowsApps\kyrafiles.exe"
+        if (Test-Path -LiteralPath $aliasExe) {
+            Start-Process $aliasExe | Out-Null
+        } else {
+            Start-Process explorer.exe -ArgumentList $aumid | Out-Null
+        }
 
         $proc = $null
         $hwnd = [IntPtr]::Zero
         $deadline = (Get-Date).AddSeconds(20)
         while ((Get-Date) -lt $deadline) {
-            $proc = Get-Process -Name "KyraFiles" -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
-            if ($proc) {
-                $hwnd = $proc.MainWindowHandle
-                break
+            foreach ($cand in @(Get-Process -Name "KyraFiles" -ErrorAction SilentlyContinue)) {
+                $h = if ($cand.MainWindowHandle -ne 0) { $cand.MainWindowHandle } else { [F090CaptureHelper]::FindMainWindowOnDefault($cand.Id) }
+                if ($h -ne [IntPtr]::Zero) {
+                    $proc = $cand
+                    $hwnd = $h
+                    break
+                }
             }
-            Start-Sleep -Milliseconds 200
+            if ($hwnd -ne [IntPtr]::Zero) { break }
+            Start-Sleep -Milliseconds 250
         }
         $swLaunch.Stop()
 
@@ -180,9 +259,7 @@ try {
         $ratioW = 0.0
         $ratioH = 0.0
         try {
-            $uiaRoot = [System.Windows.Automation.AutomationElement]::RootElement
-            $uiaCond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $proc.Id)
-            $uiaWin = $uiaRoot.FindFirst([System.Windows.Automation.TreeScope]::Children, $uiaCond)
+            $uiaWin = [System.Windows.Automation.AutomationElement]::FromHandle($hwnd)
             if ($uiaWin) {
                 $wr = $uiaWin.Current.BoundingRectangle
                 if ($wr.Width -gt 0 -and $wr.Height -gt 0) {
@@ -231,4 +308,6 @@ $csvPath = Join-Path $EvidenceDir "resultado.csv"
 $results | Export-Csv -Path $csvPath -NoTypeInformation -Encoding UTF8
 $results | Format-Table -AutoSize
 Write-Host "Evidencias gravadas em: $EvidenceDir" -ForegroundColor Green
+$failed = @($results | Where-Object { $_.Status -ne "OBSERVED_PASS" })
+if ($failed.Count -gt 0) { exit 1 }
 exit 0

@@ -364,6 +364,17 @@ namespace KyraFiles.App
 			// Persist the final active stretch; it is reported on the next launch
 			ActiveSessionTracker.OnActivationChanged(false);
 
+			// Continue running the app on the background — set Handled synchronously before any await so WinUI does not destroy the window
+			var isClosedToBackground = false;
+			var shouldPark = !isFileDialog &&
+				userSettingsService.GeneralSettingsService.LeaveAppRunning &&
+				!AppModel.ForceProcessTermination;
+			if (shouldPark)
+			{
+				args.Handled = true;
+				isClosedToBackground = true;
+			}
+
 			// Save the current tab list in case it was overwriten by another instance
 			if (isFileDialog)
 				await commandManager.CloseAllTabs.ExecuteAsync();
@@ -372,33 +383,8 @@ namespace KyraFiles.App
 			else
 				await commandManager.CloseAllTabs.ExecuteAsync();
 
-			// Dev, preview and stable all run as "Files"; only this channel's other instances block parking
-			static bool IsSameChannelInstance(Process p)
+			if (shouldPark)
 			{
-				if (p.Id == Environment.ProcessId)
-					return false;
-
-				try
-				{
-					return p.MainModule?.FileName.StartsWith(Package.Current.EffectivePath, StringComparison.OrdinalIgnoreCase) ?? false;
-				}
-				catch
-				{
-					// Access is denied reading another channel's MainModule
-					return false;
-				}
-			}
-
-			// Continue running the app on the background
-			var isClosedToBackground = false;
-			if (userSettingsService.GeneralSettingsService.LeaveAppRunning &&
-				!AppModel.ForceProcessTermination &&
-				!Process.GetProcessesByName("KyraFiles").Concat(Process.GetProcessesByName("Files")).Any(IsSameChannelInstance))
-			{
-				// Handled set after an await is read too late to cancel the close
-				args.Handled = true;
-				isClosedToBackground = true;
-
 				// Close open content dialogs
 				UIHelpers.CloseAllDialogs();
 
@@ -417,6 +403,10 @@ namespace KyraFiles.App
 
 				// Wait for all properties windows to close
 				await FilePropertiesHelpers.WaitClosingAll();
+
+				// KyraFiles (F035): se outra ativacao reabriu a janela durante o fechamento, nao estaciona
+				if (!AppModel.IsMainWindowClosed)
+					return;
 
 				// Claim INSTANCE_ACTIVE before parking; it may still name an already-exited sibling
 				ApplicationData.Current.LocalSettings.Values["INSTANCE_ACTIVE"] = -Environment.ProcessId;
@@ -450,7 +440,13 @@ namespace KyraFiles.App
 
 				if (!AppModel.ForceProcessTermination)
 				{
-					_ = AppLifecycleHelper.CheckAppUpdate();
+					// Defer update check off resume critical path so waking from park opens tabs promptly
+					_ = Task.Run(async () =>
+					{
+						await Task.Delay(5000);
+						if (!AppModel.IsMainWindowClosed && !AppModel.ForceProcessTermination)
+							await AppLifecycleHelper.CheckAppUpdate();
+					});
 					return;
 				}
 			}
@@ -508,8 +504,11 @@ namespace KyraFiles.App
 		{
 			new Thread(() =>
 			{
-				// Try to empty the working set
-				MemoryTrimHelper.ExecuteTrim(forceFullGc: true, cancellationToken);
+				// Wait briefly before trimming so rapid resume cancels without paging out UI assets
+				if (cancellationToken.WaitHandle.WaitOne(2500) || cancellationToken.IsCancellationRequested)
+					return;
+
+				MemoryTrimHelper.ExecuteTrim(forceFullGc: false, cancellationToken);
 
 				if (cancellationToken.IsCancellationRequested)
 					return;
@@ -519,7 +518,7 @@ namespace KyraFiles.App
 					return;
 
 				// After all pending file operations are completed, try to empty the working set again
-				MemoryTrimHelper.ExecuteTrim(forceFullGc: true, cancellationToken);
+				MemoryTrimHelper.ExecuteTrim(forceFullGc: false, cancellationToken);
 			})
 			{ IsBackground = true }.Start();
 		}

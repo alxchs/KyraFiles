@@ -1,0 +1,5 @@
+﻿"ScalePercent","WindowWidth","WindowHeight","RatioW","RatioH","LaunchMs","IdleCpuPercent","WorkingSetMB","IndexServiceActive","CaptureFile","Status"
+"80","1892","887","0,996","0,991","1204","0","268,67","False","scale_80.png","OBSERVED_PASS"
+"100","1892","887","0,996","0,991","2330","0","274,68","False","scale_100.png","OBSERVED_PASS"
+"125","1892","887","0,996","0,991","1422","0","296,76","False","scale_125.png","OBSERVED_PASS"
+"150","1892","887","0,996","0,991","1382","0","266,02","False","scale_150.png","OBSERVED_PASS"

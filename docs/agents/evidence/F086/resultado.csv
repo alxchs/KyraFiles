@@ -1,0 +1,7 @@
+﻿"Cenario","Esperado","Observado","Resultado","Comando"
+"AC-1","1 processo KyraFiles mantendo mesmo PID apos disparo sem args","Processos=1, PIDInicial=18268, PIDFinal=18268","PASS","kyrafiles.exe (sem args) com app aberto"
+"AC-2","1 processo e nova aba System32 na janela existente","Processos=1, Abas=(Windows, Home, System32)","PASS","kyrafiles.exe C:\Windows\System32"
+"AC-6","Dialogo -outputpath abre processo proprio isolado sem redirecionar","DialogPID=11672, Ativo=False, Hwnd=0x6B0A26","PASS","kyrafiles.exe -outputpath <arquivo>"
+"AC-4","Com OpenTabInExistingInstance=false, continua apenas 1 processo principal","Processos=1, PID=18268","PASS","kyrafiles.exe C:\Windows\Fonts (OpenTabInExistingInstance=false)"
+"AC-3","App fechado + 2 aberturas simultaneas -> 1 processo com Windows e System32","Processos=1, Abas=(Windows, System32)","PASS","LaunchParallel(C:\Windows, C:\Windows\System32)"
+"AC-5","Principal travado -> novo processo assume em <= 18s e abre janela","HungPID=22052, AssumedPID=none, Tempo=18048ms","FAIL","NtSuspendProcess(22052) + kyrafiles.exe C:\Windows\Help"

@@ -1,30 +1,28 @@
-﻿# F062 — Diagnóstico de Consumo de Memória do Ecossistema na Página Sobre — TASKS
+# F062 — Diagnóstico de Consumo de Memória do Ecossistema na Página Sobre — TASKS
 
-Status: **RASCUNHO PARA APROVAÇÃO**
-Branch: `feature/f062-ecosystem-memory-about`
-Worktree recomendado: `ia work f062-ecosystem-memory`
+Status: **CONCLUÍDA E VALIDADA** (homologação consolidada Frente 1 em 29/11/2026 na `v4.3.34.0`)
+Branch original: `feature/f062-ecosystem-memory-about` (código integrado na `main`; homologação em `feature/frente1-homologacao`)
 
 ---
 
 ## Fases de Execução
 
-- [ ] **F062-T1 — Núcleo de Diagnóstico e Testes Unitários (`KyraFiles.Shared`)**
-  - Implementar `ProcessMemoryItem`, `EcosystemMemoryReport` e `EcosystemMemoryDiagnostics.cs`.
-  - Criar testes unitários em `tests/KyraFiles.App.Search.Index.Tests/EcosystemMemoryDiagnosticsTests.cs`.
-  - Critério de aceite: `dotnet test` passando 100%, cálculo exato de WorkingSet e PrivateBytes, proteção contra processos terminando em tempo real.
+- [x] **F062-T1 — Núcleo de Diagnóstico e Testes Unitários (`KyraFiles.Shared`)**
+  - Implementados `ProcessMemoryItem`, `EcosystemMemoryReport` e `EcosystemMemoryDiagnostics.cs`.
+  - Testes unitários em `tests/KyraFiles.App.Search.Index.Tests/EcosystemMemoryDiagnosticsTests.cs`.
+  - Critério de aceite: **8/8 testes verdes** (`KyraFiles.App.Search.Index.Tests.exe --filter EcosystemMemoryDiagnosticsTests`, `396ms`), cálculo exato de WorkingSet e PrivateBytes, filtro `IsEcosystemExecutablePath` e proteção contra processos encerrados em tempo real.
 
-- [ ] **F062-T2 — ViewModel e Strings de Localização (`AboutViewModel.cs` e `Resources.resw`)**
-  - Integrar propriedades observáveis e comandos em `AboutViewModel.cs`.
-  - Adicionar chaves traduzíveis em `Strings/en-US/Resources.resw` (`EcosystemMemoryUsage`, `EcosystemMemorySummaryFormat`, `EcosystemMemoryDetails`, `CopyMemoryReport`, `ProcessMemoryActive`, `ProcessMemoryInactive`).
-  - Critério de aceite: Build 0 erros e 0 avisos novos.
+- [x] **F062-T2 — ViewModel e Strings de Localização (`AboutViewModel.cs` e `Resources.resw`)**
+  - Integradas propriedades observáveis e comandos em `src/KyraFiles.App/ViewModels/Settings/AboutViewModel.cs`.
+  - Adicionadas chaves traduzíveis (`SettingsAboutEcosystemMemory*`) em `Strings/en-US/Resources.resw` e `Strings/pt-BR/Resources.resw`.
+  - Critério de aceite: Build Release x64 com **0 erros**.
 
-- [ ] **F062-T3 — Interface XAML na Página Sobre (`AboutPage.xaml`)**
-  - Adicionar `SettingsCard` na `AboutPage.xaml` com ícone de desempenho.
-  - Implementar flyout/diálogo de detalhes com lista discriminada de processos e botão de cópia.
-  - Critério de aceite: Layout harmônico com os padrões do WinUI 3 e do KyraFiles, suporte a tema claro e escuro.
+- [x] **F062-T3 — Interface XAML na Página Sobre (`AboutPage.xaml`)**
+  - Adicionado `SettingsCard` de Consumo de Memória do Ecossistema em `src/KyraFiles.App/Views/Settings/AboutPage.xaml` com botões de atualização e detalhes de memória.
+  - Critério de aceite: Layout renderizado corretamente dentro de `Settings > About`.
 
-- [ ] **F062-T4 — Verificação e Prova de Funcionamento**
-  - Conferir soma de memória contra o Gerenciador de Tarefas do Windows (`tasklist`).
-  - Smoke test e captura de tela via `PrintWindow`.
-  - Handoff e encerramento.
+- [x] **F062-T4 — Verificação e Prova de Funcionamento**
+  - Conferência em 29/11/2026 na `v4.3.34.0`: card exibindo `RAM: 296.4 MB | Private: 171.3 MB (1 active process(es))` e timestamp `Version: 4.3.34.0 • 2026-11-29 00:03:26` conferidos contra `Get-Process KyraFiles*` (`WS=308.05 MB | Priv=173.12 MB`).
+  - Captura de tela via `PrintWindow` salva em `docs/agents/evidence/F062/about_memory.png` sem roubo de foco.
+  - Consolidado no handoff `docs/agents/handoffs/2026-11-29_frente1-homologacao.md`.
 

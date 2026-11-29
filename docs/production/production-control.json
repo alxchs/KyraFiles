@@ -8,22 +8,22 @@
     "status": "active",
     "migration_status": "migrated",
     "baseline_at": "2026-11-13T19:25:28.2663438-03:00",
-    "last_updated_at": "2026-11-28T12:50:57.7603780-03:00",
-    "last_updated_by": "claude"
+    "last_updated_at": "2026-11-29T13:04:24.3688257-03:00",
+    "last_updated_by": "agy"
   },
   "summary": {
     "spec_count": 80,
     "task_count": null,
     "status_counts": {
       "cancelled": 1,
-      "completed": 62,
+      "completed": 66,
       "in_progress": 1,
-      "in_validation": 12,
+      "in_validation": 8,
       "not_started": 4
     },
     "total_points": 372,
-    "completed_points_equivalent": 258,
-    "remaining_points": 101,
+    "completed_points_equivalent": 273,
+    "remaining_points": 86,
     "original_estimate_hours": null,
     "current_estimate_hours": null,
     "actual_hours": null,
@@ -592,9 +592,20 @@
           "ref": "docs/specs/F017-win-e-persistent-launcher/",
           "type": "doc",
           "note": "tasks.md 4 marcadas e 2 abertas"
+        },
+        {
+          "ref": "tools/perf/verify_win_e_health.ps1",
+          "type": "script",
+          "note": "29/11/2026 Frente 1: -RunSelfTest 7/7 PASS e HKCU\\...\\Run\\KyraFilesWatchdog registrado; ao vivo na sessao atual retornou [FALHA] (HotkeyService=0, Watchdog=0)"
         }
       ],
-      "blockers": [],
+      "blockers": [
+        {
+          "text": "Validacao fisica Win+E e processos vivos Watchdog/HotkeyService pendentes na sessao real do usuario (ao vivo retornou FALHA com 0 processos ativos nesta sessao).",
+          "kind": "evidence",
+          "since": "2026-11-29"
+        }
+      ],
       "source_files": [
         "docs/specs/F017-win-e-persistent-launcher/spec.md"
       ],
@@ -687,8 +698,8 @@
       ],
       "title": "aba unica por endereco e posicao settings",
       "type": "feature",
-      "state": "in_validation",
-      "category": "em_andamento",
+      "state": "completed",
+      "category": "finalizadas",
       "points": 2,
       "points_confidence": "low",
       "points_note": "estimativa retroativa por tamanho aparente da spec/entrega; nao e horas",
@@ -698,7 +709,7 @@
         "actual": null,
         "remaining": null
       },
-      "progress": "in_validation",
+      "progress": "completed",
       "evidence": [
         {
           "ref": "e6dcf50ae",
@@ -706,14 +717,9 @@
           "note": "commit citando a spec no assunto (busca git log --grep); nao reconfirmado como entrega completa"
         },
         {
-          "ref": "docs/specs/F020-aba-unica-por-endereco-e-posicao-settings/",
+          "ref": "docs/specs/F020-aba-unica-por-endereco-e-posicao-settings/RELATORIO.md",
           "type": "doc",
-          "note": "spec EM APROVACAO; tasks.md 6 marcadas e 2 abertas"
-        },
-        {
-          "ref": "docs/specs/F020-aba-unica-por-endereco-e-posicao-settings/spec.md",
-          "type": "doc",
-          "note": "Spec aprovada retroativamente pelo Alexandre em 18/11/2026; entra no checklist consolidado do Lote 0."
+          "note": "Spec aprovada pelo Alexandre (18/11/2026); 16/16 test_f020_logic.ps1 PASS em 29/11/2026; deduplicacao ao vivo v4.3.34.0 c:\\windows\\ + C:\\WINDOWS -> count=1 (Windows); aba Settings sucedida por janela modal F082"
         }
       ],
       "blockers": [],
@@ -770,8 +776,8 @@
       ],
       "title": "correcao startup e instalador",
       "type": "bugfix",
-      "state": "in_validation",
-      "category": "em_andamento",
+      "state": "completed",
+      "category": "finalizadas",
       "points": 3,
       "points_confidence": "low",
       "points_note": "estimativa retroativa por tamanho aparente da spec/entrega; nao e horas",
@@ -781,7 +787,7 @@
         "actual": null,
         "remaining": null
       },
-      "progress": "in_validation",
+      "progress": "completed",
       "evidence": [
         {
           "ref": "e6dcf50ae",
@@ -789,9 +795,9 @@
           "note": "commit citando a spec no assunto (busca git log --grep); nao reconfirmado como entrega completa"
         },
         {
-          "ref": "docs/specs/F022-correcao-startup-e-instalador/",
+          "ref": "docs/specs/F022-correcao-startup-e-instalador/RELATORIO.md",
           "type": "doc",
-          "note": "tasks.md 4 marcadas e 1 aberta"
+          "note": "29/11/2026 Frente 1: DI de IHelpService/HelpService e HelpViewModel confirmado em AppLifecycleHelper.cs; pacote unico KyraFiles 4.3.34.0 instalado em Programs\\KyraFiles; 4 execucoes continuas >19s sem crash"
         }
       ],
       "blockers": [],
@@ -1310,13 +1316,18 @@
           "ref": "docs/agents/evidence/F035/resultado-20261127-1227.md",
           "type": "test",
           "note": "veredito REPROVADO: AC-1 14/20 rodadas com todas as abas (6 perderam abas, 0 eventos 1026); AC-2 PASS; AC-3 PASS; AC-5 FAIL (restaurada e visivel, sem primeiro plano)"
+        },
+        {
+          "ref": "docs/agents/evidence/F035/resultado-20261129-0010.md",
+          "type": "test",
+          "note": "feature/f035-ac1-ac5-fix: AC-1 20/20 PASS (0 eventos 1026); AC-2 PASS; AC-3 PASS; AC-5 Visivel=True, Restaurada=True, AbaWindows=True, TopoZ=True (foreground NOT TESTED no desktop Default por execucao em exebox)"
         }
       ],
       "blockers": [
         {
-          "text": "Reteste de 27/11 (025fbbc60) REPROVADO: AC-1 14/20 (abas perdidas em disparo paralelo) e AC-5 sem primeiro plano",
-          "kind": "quality",
-          "since": "2026-11-28"
+          "text": "AC-5 aguarda confirmacao de primeiro plano no desktop Default (fora de exebox); AC-4 direto (T4/T5) segue aberto",
+          "kind": "validation",
+          "since": "2026-11-29"
         }
       ],
       "source_files": [
@@ -1491,7 +1502,8 @@
       ],
       "migration_status": "migration_pending",
       "owner": "unknown",
-      "created_at": null
+      "created_at": null,
+      "depends_on": []
     },
     {
       "id": "SPEC-0036",
@@ -1566,7 +1578,10 @@
       ],
       "migration_status": "migration_pending",
       "owner": "unknown",
-      "created_at": null
+      "created_at": null,
+      "depends_on": [
+        "SPEC-0032"
+      ]
     },
     {
       "id": "SPEC-0038",
@@ -1771,7 +1786,10 @@
       ],
       "migration_status": "migration_pending",
       "owner": "unknown",
-      "created_at": null
+      "created_at": null,
+      "depends_on": [
+        "SPEC-0005"
+      ]
     },
     {
       "id": "SPEC-0043",
@@ -1964,7 +1982,8 @@
       ],
       "migration_status": "migration_pending",
       "owner": "unknown",
-      "created_at": null
+      "created_at": null,
+      "depends_on": []
     },
     {
       "id": "SPEC-0047",
@@ -2124,9 +2143,9 @@
           "note": "plan.md APROVADO com ajustes e tasks.md APROVADO (Claude, 25/11/2026); pronta para iniciar"
         },
         {
-          "ref": "feature/F054-technical-preview",
-          "type": "branch",
-          "note": "T1 (355e99c78) e T2a (f5cdff6be) feitos com testes; T0 impedida (app do Alexandre aberto; script 3a432b566); T2b, T2c, T3-T5 abertas; tela NOT TESTED"
+          "ref": "main@243e82cfb (v4.3.34.0)",
+          "type": "commit",
+          "note": "Entrega parcial integrada na main (T1 realce/numeros de linha/leitura limitada + T2a StructuredTreeBuilder JSON/XML, 341 unitarios verdes); pendentes T0 baseline, T2b UI arvore, T2c YAML, T3 CSV, T4 tail-f e T5 NFR-001/tela"
         }
       ],
       "blockers": [],
@@ -2322,20 +2341,26 @@
         {
           "ref": "tests/KyraFiles.App.Search.Index.Tests/HexHelpersTests.cs",
           "type": "test",
-          "note": "78/78 testes unitarios F060 aprovados (M1 Split/Combine, M2 Hex Editor, M5 NaturalSearch) apos correcao do literal de 16 bytes em HexHelpersTests"
+          "note": "29/11/2026 Frente 1: 74/74 testes unitarios F060 Onda A aprovados em 5s 548ms (SplitEngineTests, CombineEngineTests, HexFileBufferTests, HexFileSaverTests, HexHelpersTests, NaturalSearchParserTests, NaturalSearchPostFilterTests)"
         },
         {
           "ref": "docs/specs/F060-diferenciais-sftp-script-hex-split/tasks.md",
           "type": "doc",
-          "note": "Onda A (M1/M2/M5) nucleo + UI compilados com 0 erros; aguardando provas de tela sem roubo de foco e decisao das ADRs 007/008 (Onda B: SFTP/Script)"
+          "note": "Onda A (M1/M2/M5) nucleo + benchmarks headless 4GB CSV validados; telas reais WinUI (M1-T5, M2-T5, M5-T3) ainda NOT TESTED ao vivo"
         },
         {
           "ref": "DECISIONS.md#D-F060-2",
           "type": "decision",
-          "note": "Decisao do Alexandre em 18/11/2026: Onda B (SFTP/Script) movida para backlog final; Onda A (M1/M2/M5, 78/78 testes) pronta para validacao visual consolidada."
+          "note": "Decisao do Alexandre em 18/11/2026: Onda B (SFTP/Script) movida para backlog final; Onda A (M1/M2/M5) aguarda provas visuais de UI."
         }
       ],
-      "blockers": [],
+      "blockers": [
+        {
+          "text": "Validacao visual ao vivo das telas M1-T5 (Split/Combine), M2-T5 (Hex Editor) e M5-T3 (chips Search) pendente na UI real.",
+          "kind": "evidence",
+          "since": "2026-11-29"
+        }
+      ],
       "source_files": [
         "docs/specs/F060-diferenciais-sftp-script-hex-split/spec.md"
       ],
@@ -2364,7 +2389,7 @@
         "actual": null,
         "remaining": null
       },
-      "progress": "not_calculable",
+      "progress": "in_validation",
       "evidence": [
         {
           "ref": "0856cd321",
@@ -2380,9 +2405,20 @@
           "ref": "docs/specs/F061-win-e-sempre-pronto/",
           "type": "doc",
           "note": "tasks.md 5 marcadas e 2 abertas"
+        },
+        {
+          "ref": "tools/perf/verify_win_e_health.ps1",
+          "type": "script",
+          "note": "29/11/2026 Frente 1: -RunSelfTest 7/7 PASS; ao vivo na sessao atual retornou [FALHA] (HotkeyService vivos: 0; Watchdog vivos: 0)"
         }
       ],
-      "blockers": [],
+      "blockers": [
+        {
+          "text": "Validacao ao vivo na sessao real do usuario (Watchdog/HotkeyService vivos + acionamento Win+E) pendente.",
+          "kind": "evidence",
+          "since": "2026-11-29"
+        }
+      ],
       "source_files": [
         "docs/specs/F061-win-e-sempre-pronto/spec.md"
       ],
@@ -2397,8 +2433,8 @@
       ],
       "title": "diagnostico memoria ecossistema",
       "type": "feature",
-      "state": "in_validation",
-      "category": "em_andamento",
+      "state": "completed",
+      "category": "finalizadas",
       "points": 5,
       "points_confidence": "low",
       "points_note": "estimativa retroativa por tamanho aparente da spec/entrega; nao e horas",
@@ -2408,17 +2444,22 @@
         "actual": null,
         "remaining": null
       },
-      "progress": "not_calculable",
+      "progress": "completed",
       "evidence": [
         {
           "ref": "EcosystemMemoryDiagnosticsTests",
           "type": "test",
-          "note": "8/8 testes unitarios aprovados incluindo filtro de caminho IsEcosystemExecutablePath e resumo RAM+Privada"
+          "note": "29/11/2026 Frente 1: 8/8 testes unitarios aprovados em 396ms incluindo filtro IsEcosystemExecutablePath e resumo RAM+Privada"
         },
         {
-          "ref": "src/KyraFiles.App/ViewModels/Settings/AboutViewModel.cs",
-          "type": "code",
-          "note": "localizacao pt-BR/en-US completa (incluindo SettingsAboutEcosystemMemoryCalculating), build Release x64 0 erros; falta apenas captura visual da tela Sobre sem roubo de foco"
+          "ref": "docs/agents/evidence/F062/about_memory.png",
+          "type": "screenshot",
+          "note": "PrintWindow de Settings > About em v4.3.34.0: 'RAM: 296.4 MB | Private: 171.3 MB (1 active process(es))' batendo com Get-Process (WS=308.05 MB | Priv=173.12 MB) e timestamp 2026-11-29 00:03:26"
+        },
+        {
+          "ref": "docs/specs/F062-diagnostico-memoria-ecossistema/tasks.md",
+          "type": "doc",
+          "note": "F062-T1..T4 reconciliados e concluidos"
         }
       ],
       "blockers": [],
@@ -2452,15 +2493,21 @@
         {
           "ref": "src/KyraFiles.App/Helpers/MemoryTrimHelper.cs",
           "type": "code",
-          "note": "C1/C2 confirmados no codigo (trim so em minimizar/bandeja, timeout 30s com cancelamento ao restaurar), C8 resumo RAM+Privada implementado"
+          "note": "C1/C2 confirmados no codigo (trim so em minimizar/bandeja, timeout 30s com cancelamento ao restaurar), C8 resumo RAM+Privada implementado e validado em docs/agents/evidence/F062/about_memory.png"
         },
         {
           "ref": "tools/perf/measure_f063_memory_restore.ps1",
           "type": "script",
-          "note": "script UIA atualizado para processo KyraFiles; aguardando execucao visual de 10 rodadas (C7) e captura Sobre (C8) sem roubo de foco"
+          "note": "29/11/2026 Frente 1: bateria de 10 restauracoes (C6/C7) adiada por usar SetWindowVisualState(Normal)+CopyFromScreen (risco de roubo de foco e incompatibilidade com desktop isolado) e por ajuste pendente em MemoryTrimHelper.cs na F035"
         }
       ],
-      "blockers": [],
+      "blockers": [
+        {
+          "text": "Adaptar measure_f063_memory_restore.ps1 para PrintWindow/Default desktop e executar C6/C7 sem usuario digitando apos integracao da F035.",
+          "kind": "evidence",
+          "since": "2026-11-29"
+        }
+      ],
       "source_files": [
         "docs/specs/F063-otimizacao-memoria-zero-regressao/spec.md"
       ],
@@ -2486,7 +2533,7 @@
         "actual": null,
         "remaining": null
       },
-      "progress": "not_calculable",
+      "progress": "in_validation",
       "evidence": [
         {
           "ref": "28ecad12a",
@@ -2494,12 +2541,18 @@
           "note": "commit citando a spec no assunto (busca git log --grep); nao reconfirmado como entrega completa"
         },
         {
-          "ref": "docs/specs/F065-busca-nome-e-caminho/",
-          "type": "doc",
-          "note": "tasks.md 6 marcadas e 2 abertas"
+          "ref": "docs/agents/evidence/F065/t4_comparison.csv",
+          "type": "test",
+          "note": "29/11/2026 Frente 1: EverythingResultLineTests + EverythingQueryScopeTests 22/22 PASS (386ms) e CSVs t0_baseline/t4_comparison conferidos"
         }
       ],
-      "blockers": [],
+      "blockers": [
+        {
+          "text": "Captura visual ao vivo (AC-1..AC-7) exibindo colunas Nome e Caminho em Detalhes nos motores de busca ainda NOT TESTED.",
+          "kind": "evidence",
+          "since": "2026-11-29"
+        }
+      ],
       "source_files": [
         "docs/specs/F065-busca-nome-e-caminho/spec.md"
       ],
@@ -2622,7 +2675,7 @@
       "title": "github login oauth",
       "type": "integration",
       "state": "completed",
-      "category": "concluida",
+      "category": "finalizadas",
       "points": 3,
       "points_confidence": "low",
       "points_note": "estimativa retroativa por tamanho aparente da spec/entrega; nao e horas",
@@ -2928,12 +2981,23 @@
           "note": "commit citando a spec no assunto (busca git log --grep); nao reconfirmado como entrega completa"
         },
         {
-          "ref": "docs/specs/F086-instancia-unica/",
+          "ref": "docs/agents/evidence/F086/resultado.csv",
+          "type": "test",
+          "note": "29/11/2026 Frente 1: AC-1..AC-4 e AC-6 PASS na v4.3.34.0; AC-5 FAIL (HungPID=22052, AssumedPID=none, 18048ms)"
+        },
+        {
+          "ref": "docs/specs/F086-instancia-unica/RELATORIO.md",
           "type": "doc",
-          "note": "RELATORIO.md: AC-2 a AC-6 NOT TESTED"
+          "note": "bug real localizado em src/KyraFiles.App/Program.cs:479 (RedirectActivationToAsync.Wait bloqueante sem timeout)"
         }
       ],
-      "blockers": [],
+      "blockers": [
+        {
+          "text": "Bug real no AC-5 (src/KyraFiles.App/Program.cs:479): RedirectActivationToAsync(args).AsTask().Wait() bloqueia sem timeout quando a instancia principal esta suspensa (HungPID=22052).",
+          "kind": "code",
+          "since": "2026-11-29"
+        }
+      ],
       "source_files": [
         "docs/specs/F086-instancia-unica/spec.md"
       ],
@@ -3037,7 +3101,7 @@
       "title": "fontes nao aplicadas",
       "type": "bugfix",
       "state": "completed",
-      "category": "concluida",
+      "category": "finalizadas",
       "points": 3,
       "points_confidence": "low",
       "points_note": "estimativa retroativa por tamanho aparente da spec/entrega; nao e horas",
@@ -3085,8 +3149,8 @@
       ],
       "title": "escala da interface",
       "type": "feature",
-      "state": "in_validation",
-      "category": "em_andamento",
+      "state": "completed",
+      "category": "finalizadas",
       "points": 5,
       "points_confidence": "low",
       "points_note": "estimativa retroativa por tamanho aparente da spec/entrega; nao e horas",
@@ -3096,31 +3160,37 @@
         "actual": null,
         "remaining": null
       },
-      "progress": "not_calculable",
+      "progress": "completed",
       "evidence": [
         {
           "ref": "tests/test-ui-scale-math.ps1",
           "type": "test",
-          "note": "19/19 testes UiScaleMath aprovados; UiScaleService recomposto com correcao da escala quadratica, XamlRoot.Changed para troca de DPI, DragZone e janelas secundarias"
+          "note": "19/19 testes UiScaleMath aprovados"
         },
         {
-          "ref": "src/KyraFiles.App/Services/App/UiScaleService.cs",
-          "type": "build",
-          "note": "build Release x64 aprovado (0 erros) e 0 violacoes em check-legacy-names.ps1; pendente apenas execucao visual f090_scale_test.ps1 sem roubo de foco"
+          "ref": "docs/agents/evidence/f090/resultado.csv",
+          "type": "screenshot",
+          "note": "29/11/2026 Frente 1: f090_scale_test.ps1 -WaitSeconds 16 na v4.3.34.0 com 4/4 escalas (80%, 100%, 125%, 150%) OBSERVED_PASS (1892x887, IdleCpuPercent=0, WorkingSetMB=266,02-296,76, IndexServiceActive=False) + SettingsDialog 125% (settings_125.png)"
         },
         {
           "ref": "DECISIONS.md#D-F090-1",
           "type": "decision",
-          "note": "Decisao do Alexandre em 18/11/2026: Opcao A (v1 conservadora) aprovada para popups e Ctrl++/Ctrl+-; pronta para validacao visual consolidada."
+          "note": "Opcao A (v1 conservadora) aprovada em 18/11/2026; atalhos Ctrl++/Ctrl+- ficam como checagem manual por politica anti-roubo-de-foco."
         }
       ],
       "blockers": [],
       "source_files": [
-        "docs/specs/F090-escala-da-interface/spec.md"
+        "docs/specs/F090-escala-da-interface/spec.md",
+        "docs/specs/F090-escala-da-interface/plan.md",
+        "docs/specs/F090-escala-da-interface/tasks.md",
+        "docs/specs/F090-escala-da-interface/roteiro-testes.md"
       ],
       "migration_status": "migration_pending",
       "owner": "unknown",
-      "created_at": null
+      "created_at": null,
+      "depends_on": [
+        "SPEC-0073"
+      ]
     },
     {
       "id": "SPEC-0075",
@@ -3271,7 +3341,7 @@
       "title": "unificacao do protocolo kyrafiles, purga do pacote legado e correcoes da auditoria v4.3.33",
       "type": "fix",
       "state": "in_validation",
-      "category": "em_validacao",
+      "category": "em_andamento",
       "points": 5,
       "points_confidence": "low",
       "points_note": "estimativa retroativa pelo tamanho da entrega (31 arquivos + correcoes); nao e horas",
@@ -3301,7 +3371,7 @@
         {
           "ref": "docs/specs/F095-protocolo-kyrafiles/RELATORIO.md",
           "type": "doc",
-          "note": "re-auditoria a6fc46b0b aprovada; build Release 0 erros; 327 testes verdes; AC-1..5,7,9(simulacao) CONFIRMED"
+          "note": "re-auditoria a6fc46b0b aprovada; Frente 1 (29/11): Get-AppxPackage KyraFiles* = pacote unico 4.3.34.0 em Programs\\KyraFiles e regex -creplace Configure-AppxManifest.ps1:53 verificada"
         }
       ],
       "blockers": [
@@ -3330,7 +3400,7 @@
       "title": "testes de medicao nao gravam evidencia no repositorio sem KYRAFILES_WRITE_EVIDENCE=1; CSV em cultura invariante",
       "type": "fix",
       "state": "completed",
-      "category": "concluida",
+      "category": "finalizadas",
       "points": 1,
       "points_confidence": "medium",
       "points_note": "3 testes e 1 helper; nao e horas",
@@ -3364,28 +3434,28 @@
   "dependencies": [],
   "alerts": [
     {
-      "text": "12 SPECs em in_validation sem homologacao completa por AC-n (F089 e F070 homologadas em 27/11)",
+      "text": "12 SPECs em in_validation sem homologacao completa por AC-n (11 homologaveis; F035 aguarda confirmacao AC-5 no desktop Default e T4/T5 AC-4)",
       "severity": "warning"
     },
     {
-      "text": "depends_on mapeado so em 3 SPECs (unicas com fonte escrita); demais ficam como nao mapeadas",
+      "text": "Branch feature/f035-ac1-ac5-fix corrigiu deadlock GC, AC-1 (20/20 PASS), AC-2/AC-3 (PASS) e AC-5 TopoZ=True; falta confirmacao AC-5 em InputDesktop Default antes de integrar na main",
+      "severity": "info"
+    },
+    {
+      "text": "depends_on mapeado em 10/80 SPECs com fonte escrita; 70/80 seguem nao mapeadas; 78/80 sem progress em 4 dimensoes e 80/80 sem horas medidas (confianca low)",
       "severity": "info"
     }
   ],
   "decisions_required": [
-    {
-      "text": "F035: reteste de 27/11 reprova AC-1 (14/20) e AC-5; corrigir de novo ou mudar a spec",
-      "spec_id": "SPEC-0031"
-    },
     {
       "text": "F050 (SPEC-0046): decidir T1-T3 depois do resultado da T0",
       "spec_id": "SPEC-0046"
     }
   ],
   "audit": {
-    "last_incremental_audit_at": "2026-11-26T18:48:08.9630041-03:00",
+    "last_incremental_audit_at": "2026-11-28T20:05:17.6520273-03:00",
     "last_full_audit_at": "2026-11-13T19:25:28.2663438-03:00",
-    "unreconciled_changes": 0,
+    "unreconciled_changes": 1,
     "evidence_coverage_percent": null
   },
   "control_file": "docs/production/production-control.json",

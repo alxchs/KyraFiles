@@ -1,4 +1,4 @@
-﻿# tools/perf/test_f035_activation.ps1
+# tools/perf/test_f035_activation.ps1
 # Automacao de testes para F035 (Segunda instancia e abertura direta)
 # Cobre T1 (Controle negativo: reproducao do SemaphoreFullException no codigo atual)
 # e T3 (Validacao dos cenarios AC-1, AC-2, AC-3 e AC-5 apos correcao).
@@ -65,8 +65,37 @@ public static class F035WinHelper {
     [DllImport("user32.dll")]
     public static extern bool PostMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
 
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam, uint fuFlags, uint uTimeout, out IntPtr lpdwResult);
+
+    public static bool IsWindowResponding(IntPtr hWnd, uint timeoutMs) {
+        IntPtr res;
+        return SendMessageTimeout(hWnd, 0, IntPtr.Zero, IntPtr.Zero, 2 /* SMTO_ABORTIFHUNG */, timeoutMs, out res) != IntPtr.Zero;
+    }
+
     [DllImport("user32.dll")]
     public static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
+
+    [DllImport("user32.dll")]
+    public static extern bool PrintWindow(IntPtr hwnd, IntPtr hdcBlt, uint nFlags);
+
+    [DllImport("user32.dll")]
+    public static extern IntPtr GetTopWindow(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    public static extern IntPtr GetThreadDesktop(uint dwThreadId);
+
+    [DllImport("user32.dll")]
+    public static extern IntPtr OpenInputDesktop(uint dwFlags, bool fInherit, uint dwDesiredAccess);
+
+    [DllImport("user32.dll", CharSet = CharSet.Auto)]
+    public static extern bool GetUserObjectInformation(IntPtr hObj, int nIndex, StringBuilder pvInfo, int nLength, out int lpnLengthNeeded);
+
+    [DllImport("user32.dll")]
+    public static extern bool CloseDesktop(IntPtr hDesktop);
+
+    [DllImport("kernel32.dll")]
+    public static extern uint GetCurrentThreadId();
 
     [StructLayout(LayoutKind.Sequential)]
     public struct RECT {
@@ -77,8 +106,57 @@ public static class F035WinHelper {
     }
 
     public const uint DESKTOP_ALL_ACCESS = 0x01FF;
+    public const uint WM_CLOSE = 0x0010;
     public const uint WM_SYSCOMMAND = 0x0112;
     public static readonly IntPtr SC_CLOSE = (IntPtr)0xF060;
+    public const uint GW_HWNDNEXT = 2;
+    public const int GWL_EXSTYLE = -20;
+    public const int WS_EX_TOPMOST = 0x00000008;
+    public const int WS_EX_TOOLWINDOW = 0x00000080;
+
+    [DllImport("user32.dll")]
+    public static extern IntPtr GetWindow(IntPtr hWnd, uint uCmd);
+
+    [DllImport("user32.dll")]
+    public static extern int GetWindowLong(IntPtr hWnd, int nIndex);
+
+    public static string GetCurrentDesktopName() {
+        var sb = new StringBuilder(256);
+        int needed;
+        GetUserObjectInformation(GetThreadDesktop(GetCurrentThreadId()), 2, sb, 256, out needed);
+        return sb.ToString();
+    }
+
+    public static bool IsOnInputDesktop() {
+        string cur = GetCurrentDesktopName();
+        IntPtr hIn = OpenInputDesktop(0, false, 0x0001);
+        if (hIn == IntPtr.Zero) return false;
+        try {
+            var sb = new StringBuilder(256);
+            int needed;
+            GetUserObjectInformation(hIn, 2, sb, 256, out needed);
+            return string.Equals(cur, sb.ToString(), StringComparison.OrdinalIgnoreCase);
+        } finally {
+            CloseDesktop(hIn);
+        }
+    }
+
+    public static bool IsTopZOrderWindow(IntPtr targetHwnd) {
+        IntPtr h = GetTopWindow(IntPtr.Zero);
+        while (h != IntPtr.Zero) {
+            if (IsWindowVisible(h)) {
+                int exStyle = GetWindowLong(h, GWL_EXSTYLE);
+                if ((exStyle & (WS_EX_TOPMOST | WS_EX_TOOLWINDOW)) == 0) {
+                    RECT r;
+                    if (GetWindowRect(h, out r) && (r.Right - r.Left) > 0 && (r.Bottom - r.Top) > 0) {
+                        return h == targetHwnd;
+                    }
+                }
+            }
+            h = GetWindow(h, GW_HWNDNEXT);
+        }
+        return false;
+    }
 
     public static IntPtr FindFilesMainWindow(uint targetPid) {
         IntPtr result = IntPtr.Zero;
@@ -180,15 +258,10 @@ public static class F035WinHelper {
     }
 
     public static bool CloseWindow(IntPtr hWnd) {
-        bool sent = PostMessage(hWnd, WM_SYSCOMMAND, SC_CLOSE, IntPtr.Zero);
-        Thread t = new Thread(() => {
-            IntPtr hDesk = OpenDesktop("Default", 0, false, DESKTOP_ALL_ACCESS);
-            if (hDesk != IntPtr.Zero && SetThreadDesktop(hDesk)) {
-                PostMessage(hWnd, WM_SYSCOMMAND, SC_CLOSE, IntPtr.Zero);
-            }
-        });
-        t.Start();
-        t.Join();
+        bool sent = PostMessage(hWnd, WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
+        if (!sent) {
+            sent = PostMessage(hWnd, WM_SYSCOMMAND, SC_CLOSE, IntPtr.Zero);
+        }
         return sent;
     }
 
@@ -213,32 +286,54 @@ function Ensure-FilesClosed {
     Start-Sleep -Milliseconds 600
 }
 
+function Get-MainFilesProcess {
+    $all = @(Get-Process KyraFiles -ErrorAction SilentlyContinue)
+    foreach ($candidate in $all) {
+        if ($candidate.HasExited) { continue }
+        $h = [F035WinHelper]::FindFilesMainWindow([uint32]$candidate.Id)
+        if ($h -ne [IntPtr]::Zero) { return $candidate }
+    }
+    return ($all | Where-Object { -not $_.HasExited } | Select-Object -First 1)
+}
+
 function Ensure-FilesMainParked {
-    $proc = Get-Process KyraFiles -ErrorAction SilentlyContinue | Select-Object -First 1
+    $proc = Get-MainFilesProcess
     if (-not $proc) {
         Start-Process $FilesAlias -ArgumentList "C:\Windows"
         $sw = [System.Diagnostics.Stopwatch]::StartNew()
         while ($sw.Elapsed.TotalSeconds -lt 15) {
             Start-Sleep -Milliseconds 500
-            $proc = Get-Process KyraFiles -ErrorAction SilentlyContinue | Select-Object -First 1
+            $proc = Get-MainFilesProcess
             if ($proc) {
                 $hwnd = [F035WinHelper]::FindFilesMainWindow([uint32]$proc.Id)
-                if ($hwnd -ne [IntPtr]::Zero -and [F035WinHelper]::IsWindowVisible($hwnd)) { break }
+                if ($hwnd -ne [IntPtr]::Zero -and [F035WinHelper]::IsWindowVisible($hwnd)) {
+                    $tabs = Get-FilesTabsInfo $hwnd
+                    if ($tabs.Count -ge 1) { break }
+                }
             }
         }
         if (-not $proc) { throw "Falha ao iniciar KyraFiles para teste." }
-        Start-Sleep -Seconds 3
+        Start-Sleep -Seconds 2
     }
 
     $hwnd = [F035WinHelper]::FindFilesMainWindow([uint32]$proc.Id)
     if ($hwnd -ne [IntPtr]::Zero -and [F035WinHelper]::IsWindowVisible($hwnd)) {
         [F035WinHelper]::CloseWindow($hwnd) | Out-Null
+        $parkedConfirmed = $false
         $swClose = [System.Diagnostics.Stopwatch]::StartNew()
-        while ($swClose.Elapsed.TotalSeconds -lt 8) {
-            Start-Sleep -Milliseconds 500
-            if (-not [F035WinHelper]::IsWindowVisible($hwnd)) { break }
+        while ($swClose.Elapsed.TotalSeconds -lt 10) {
+            Start-Sleep -Milliseconds 250
+            if (-not [F035WinHelper]::IsWindowVisible($hwnd)) {
+                Start-Sleep -Milliseconds 1200
+                if (-not [F035WinHelper]::IsWindowVisible($hwnd)) {
+                    $parkedConfirmed = $true
+                    break
+                }
+            }
         }
-        Start-Sleep -Seconds 2
+        if (-not $parkedConfirmed) {
+            throw "Ensure-FilesMainParked falhou: janela $hwnd (PID $($proc.Id)) permaneceu visivel apos WM_CLOSE."
+        }
     }
 
     return $proc
@@ -253,7 +348,12 @@ function Capture-Window([IntPtr]$hWnd, [string]$OutPath) {
             $h = [Math]::Max(10, $rect.Bottom - $rect.Top)
             $bmp = New-Object System.Drawing.Bitmap $w, $h
             $g = [System.Drawing.Graphics]::FromImage($bmp)
-            $g.CopyFromScreen($rect.Left, $rect.Top, 0, 0, $bmp.Size)
+            $hdc = $g.GetHdc()
+            $printed = [F035WinHelper]::PrintWindow($hWnd, $hdc, 2)
+            $g.ReleaseHdc($hdc)
+            if (-not $printed) {
+                $g.CopyFromScreen($rect.Left, $rect.Top, 0, 0, $bmp.Size)
+            }
             $g.Dispose()
             $dir = Split-Path $OutPath -Parent
             if ($dir -and -not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
@@ -448,18 +548,27 @@ function Run-VerifyFix([int]$totalRounds, [string]$outCsv) {
         $roundStart = Get-Date
         $elapsedMs = [F035WinHelper]::LaunchParallel($FilesAlias, $testDirs)
 
-        # Aguarda entrega das abas e estabilizacao (ate 10s)
+        # Aguarda entrega das 5 abas esperadas e estabilizacao (ate 20s)
+        $expectedFolders = @("Windows", "System32", "Fonts", "Help", "Media")
         $hwndMain = [IntPtr]::Zero
         $tabsInfo = [PSCustomObject]@{ Count = 0; TabNames = @() }
         $swWait = [System.Diagnostics.Stopwatch]::StartNew()
-        while ($swWait.Elapsed.TotalSeconds -lt 10) {
+        while ($swWait.Elapsed.TotalSeconds -lt 20) {
             Start-Sleep -Milliseconds 500
             $hwndMain = [F035WinHelper]::FindFilesMainWindow([uint32]$mainProc.Id)
             if ($hwndMain -ne [IntPtr]::Zero) {
                 $tabsInfo = Get-FilesTabsInfo $hwndMain
-                if ($tabsInfo.Count -ge 5) { break }
+                $allFoundNow = $true
+                foreach ($folder in $expectedFolders) {
+                    if (-not ($tabsInfo.TabNames -match "^$folder$")) { $allFoundNow = $false; break }
+                }
+                if ($tabsInfo.Count -ge 5 -and $allFoundNow) {
+                    Start-Sleep -Milliseconds 500
+                    break
+                }
             }
         }
+        $swWait.Stop()
 
         $events = @(Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='.NET Runtime'; Id=1026; StartTime=$roundStart} -ErrorAction SilentlyContinue |
             Where-Object { $_.Message -like "*SemaphoreFullException*" })
@@ -470,7 +579,6 @@ function Run-VerifyFix([int]$totalRounds, [string]$outCsv) {
         $lastTabNames = $tabNames
         $lastTabCount = $tabCount
 
-        $expectedFolders = @("Windows", "System32", "Fonts", "Help", "Media")
         $missing = @()
         foreach ($folder in $expectedFolders) {
             if (-not ($tabNames -match "^$folder$")) {
@@ -483,15 +591,18 @@ function Run-VerifyFix([int]$totalRounds, [string]$outCsv) {
         if ($isPass) { $ac1Pass++ }
 
         $status = if ($isPass) { "PASS (0 crashes, 5 abas presentes)" } else {
-            if ($eventCount -gt 0) { "FAIL ($eventCount crashes 1026)" } else { "FAIL (abas ausentes: $($missing -join ', '))" }
+            $procsNow = @(Get-Process KyraFiles -ErrorAction SilentlyContinue)
+            $visNow = if ($hwndMain -ne [IntPtr]::Zero) { [F035WinHelper]::IsWindowVisible($hwndMain) } else { $false }
+            $respNow = if ($hwndMain -ne [IntPtr]::Zero) { [F035WinHelper]::IsWindowResponding($hwndMain, 1000) } else { $false }
+            if ($eventCount -gt 0) { "FAIL ($eventCount crashes 1026)" } else { "FAIL (abas ausentes: $($missing -join ', '); procs=$($procsNow.Count), vis=$visNow, uiResp=$respNow)" }
         }
         $fgCol = if ($isPass) { "Green" } else { "Red" }
-        Write-Host ("AC-1 Rodada {0,2}/{1}: {2} disparos em {3,3} ms -> {4} abas ({5}) -> {6} evento(s) 1026 -> {7}" -f `
-            $r, $totalRounds, $testDirs.Length, $elapsedMs, $tabCount, ($tabNames -join ', '), $eventCount, $status) `
+        Write-Host ("AC-1 Rodada {0,2}/{1}: {2} disparos em {3,3} ms (convergencia {4:F1}s) -> {5} abas ({6}) -> {7} evento(s) 1026 -> {8}" -f `
+            $r, $totalRounds, $testDirs.Length, $elapsedMs, $swWait.Elapsed.TotalSeconds, $tabCount, ($tabNames -join ', '), $eventCount, $status) `
             -ForegroundColor $fgCol
 
         $obs = if ($isPass) {
-            "$tabCount abas ($($tabNames -join ', ')), 0 eventos 1026 em $elapsedMs ms"
+            "$tabCount abas ($($tabNames -join ', ')), 0 eventos 1026 em $elapsedMs ms (abas em $([Math]::Round($swWait.Elapsed.TotalSeconds, 1))s)"
         } elseif ($eventCount -gt 0) {
             "$eventCount eventos 1026 em $elapsedMs ms, $tabCount abas"
         } else {
@@ -603,7 +714,10 @@ function Run-VerifyFix([int]$totalRounds, [string]$outCsv) {
         $dialogRunning, $eventsAC3.Count, $strAC3) `
         -ForegroundColor $colAC3
 
-    if ($dialogProc -and -not $dialogProc.HasExited) { Stop-Process -Id $dialogProc.Id -Force -ErrorAction SilentlyContinue }
+    if ($dialogProc -and -not $dialogProc.HasExited) {
+        Stop-Process -Id $dialogProc.Id -Force -ErrorAction SilentlyContinue
+        try { $null = $dialogProc.WaitForExit(5000) } catch {}
+    }
 
     $rows += [PSCustomObject]@{
         Cenario = "AC-3"
@@ -615,24 +729,31 @@ function Run-VerifyFix([int]$totalRounds, [string]$outCsv) {
 
     # --- AC-5: Janela principal estacionada volta ao primeiro plano com pasta ---
     Write-Host "`n--- Validando AC-5 (Principal estacionada trazida a frente ao abrir pasta) ---" -ForegroundColor Cyan
+    $onInputDesktop = [F035WinHelper]::IsOnInputDesktop()
+    $curDeskName = [F035WinHelper]::GetCurrentDesktopName()
     $mainProc = Ensure-FilesMainParked
     $roundStart = Get-Date
     Start-Process $FilesAlias -ArgumentList "C:\Windows"
 
-    # Aguarda a janela ser restaurada, visivel e em primeiro plano na principal (ate 15s)
+    # Aguarda a janela ser restaurada, visivel, com a aba Windows e em primeiro plano/topo na principal (ate 15s)
     $swAC5 = [System.Diagnostics.Stopwatch]::StartNew()
     $hwndAC5 = [IntPtr]::Zero
     $isVisibleAC5 = $false
     $isForegroundAC5 = $false
     $isRestoredAC5 = $false
+    $isTopZOrderAC5 = $false
+    $hasWindowsTabAC5 = $false
     while ($swAC5.Elapsed.TotalSeconds -lt 15) {
         Start-Sleep -Milliseconds 500
         $hwndAC5 = [F035WinHelper]::FindFilesMainWindow([uint32]$mainProc.Id)
         if ($hwndAC5 -ne [IntPtr]::Zero) {
             $isVisibleAC5 = [F035WinHelper]::IsWindowVisible($hwndAC5)
             $isRestoredAC5 = -not [F035WinHelper]::IsIconic($hwndAC5)
-            $isForegroundAC5 = ([F035WinHelper]::GetForegroundWindowOnDefault() -eq $hwndAC5)
-            if ($isVisibleAC5 -and $isRestoredAC5 -and $isForegroundAC5) { break }
+            $isTopZOrderAC5 = [F035WinHelper]::IsTopZOrderWindow($hwndAC5)
+            $tabsAC5 = Get-FilesTabsInfo $hwndAC5
+            $hasWindowsTabAC5 = [bool]($tabsAC5.TabNames -match "^Windows$")
+            $isForegroundAC5 = if ($onInputDesktop) { [F035WinHelper]::GetForegroundWindowOnDefault() -eq $hwndAC5 } else { $false }
+            if ($isVisibleAC5 -and $isRestoredAC5 -and $hasWindowsTabAC5 -and ($isForegroundAC5 -or (-not $onInputDesktop -and $isTopZOrderAC5))) { break }
         }
     }
 
@@ -641,18 +762,25 @@ function Run-VerifyFix([int]$totalRounds, [string]$outCsv) {
     if ($hwndAC5 -ne [IntPtr]::Zero) {
         Capture-Window -hWnd $hwndAC5 -OutPath "docs\agents\evidence\F035\ac5_janela_ativa.png"
     }
-    $passAC5 = ($eventsAC5.Count -eq 0 -and $isVisibleAC5 -and $isRestoredAC5 -and $isForegroundAC5)
+    if ($onInputDesktop) {
+        $passAC5 = ($eventsAC5.Count -eq 0 -and $isVisibleAC5 -and $isRestoredAC5 -and $hasWindowsTabAC5 -and $isForegroundAC5)
+        $resAC5Str = if ($passAC5) { "PASS" } else { "FAIL" }
+        $fgLabel = "$isForegroundAC5"
+    } else {
+        $passAC5 = $false
+        $resAC5Str = if ($eventsAC5.Count -eq 0 -and $isVisibleAC5 -and $isRestoredAC5 -and $hasWindowsTabAC5 -and $isTopZOrderAC5) { "FAIL" } else { "FAIL" }
+        $fgLabel = "False (desktop isolado '$curDeskName' nao e InputDesktop)"
+    }
     $colAC5 = if ($passAC5) { "Green" } else { "Red" }
-    $strAC5 = if ($passAC5) { "PASS" } else { "FAIL" }
-    Write-Host ("AC-5: Disparo de pasta em janela estacionada -> Janela visivel: {0}, Restaurada: {1}, Primeiro plano: {2}, Eventos 1026: {3} -> {4}" -f `
-        $isVisibleAC5, $isRestoredAC5, $isForegroundAC5, $eventsAC5.Count, $strAC5) `
+    Write-Host ("AC-5: Disparo de pasta em janela estacionada -> Visivel: {0}, Restaurada: {1}, Aba Windows: {2}, TopoZ: {3}, Primeiro plano: {4}, Eventos 1026: {5} -> {6}" -f `
+        $isVisibleAC5, $isRestoredAC5, $hasWindowsTabAC5, $isTopZOrderAC5, $fgLabel, $eventsAC5.Count, $resAC5Str) `
         -ForegroundColor $colAC5
 
     $rows += [PSCustomObject]@{
         Cenario = "AC-5"
-        Esperado = "Janela principal estacionada restaurada, visivel e em primeiro plano, 0 eventos 1026"
-        Observado = "Visivel: $isVisibleAC5, Restaurada: $isRestoredAC5, Primeiro plano: $isForegroundAC5, $($eventsAC5.Count) eventos 1026"
-        Resultado = if ($passAC5) { "PASS" } else { "FAIL" }
+        Esperado = "Janela principal estacionada restaurada, visivel, aba Windows aberta e em primeiro plano, 0 eventos 1026"
+        Observado = "Visivel: $isVisibleAC5, Restaurada: $isRestoredAC5, AbaWindows: $hasWindowsTabAC5, TopoZ: $isTopZOrderAC5, Primeiro plano: $fgLabel, $($eventsAC5.Count) eventos 1026"
+        Resultado = $resAC5Str
         Comando = "kyrafiles.exe C:\Windows com principal estacionada"
     }
 

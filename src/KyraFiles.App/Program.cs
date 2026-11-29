@@ -329,7 +329,9 @@ namespace KyraFiles.App
 			if (!IsFileDialogLaunch() && !TryBecomeMainInstance() && TryRedirectToRunningInstance(activatedArgs))
 				return;
 
+			// KyraFiles (F035): manter referencia estatica para evitar coleta pelo GC agressivo ao estacionar
 			var currentInstance = AppInstance.FindOrRegisterForKey((-Environment.ProcessId).ToString());
+			_currentAppInstance = currentInstance;
 			if (currentInstance.IsCurrent)
 				currentInstance.Activated += OnActivated;
 
@@ -383,6 +385,7 @@ namespace KyraFiles.App
 				await thisApp.OnActivatedAsync(args);
 		}
 
+		private static AppInstance? _currentAppInstance;
 		private static Mutex? _mainInstanceMutex;
 
 		/// <summary>

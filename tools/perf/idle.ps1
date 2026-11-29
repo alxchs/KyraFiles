@@ -1,6 +1,8 @@
-﻿param([int]$WaitS = 10)
+param([int]$WaitS = 10)
 $ErrorActionPreference = 'Stop'; Add-Type -Path (Join-Path $PSScriptRoot 'thr.cs')
-$p = Get-Process Files | Select-Object -First 1
+$p = Get-Process KyraFiles -ErrorAction SilentlyContinue | Select-Object -First 1
+if (-not $p) { $p = Get-Process Files -ErrorAction SilentlyContinue | Select-Object -First 1 }
+if (-not $p) { throw 'Nenhum processo KyraFiles em execucao.' }
 $hwnd = if ($p.MainWindowHandle -ne 0) { $p.MainWindowHandle } else { [Thr]::FindMainWindow($p.Id) }
 $ui = [Thr]::UiThread($hwnd)
 $title = if ($p.MainWindowTitle) { $p.MainWindowTitle } else { [Thr]::WindowTitle($hwnd) }

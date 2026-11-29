@@ -1,4 +1,4 @@
-﻿# tools/Quick-Ship.ps1 - Compilação e Deploy Ágil (Modo Rápido e Modo Completo)
+# tools/Quick-Ship.ps1 - Compilação e Deploy Ágil (Modo Rápido e Modo Completo)
 # Atende F093 (Item 2 da priorização do Alexandre)
 
 [CmdletBinding()]
@@ -97,9 +97,13 @@ if (-not $SkipInstaller) {
         }
 
         $issFile = Join-Path $repoRoot "installer\KyraFilesSetup.iss"
-        $issArgs = if ($Fast) { @("/DFAST_COMPRESSION", $issFile) } else { @($issFile) }
 
-        $isccResult = & $iscc @issArgs 2>&1
+        # Evita splat de array de 1 elemento (@issArgs), que faz o ISCC.exe rejeitar em PowerShell 5.1
+        if ($Fast) {
+            $isccResult = & $iscc "/DFAST_COMPRESSION" $issFile 2>&1
+        } else {
+            $isccResult = & $iscc $issFile 2>&1
+        }
         if ($LASTEXITCODE -ne 0) {
             $isccResult | ForEach-Object { Write-Host $_ }
             throw "Geracao do instalador falhou com codigo $LASTEXITCODE"

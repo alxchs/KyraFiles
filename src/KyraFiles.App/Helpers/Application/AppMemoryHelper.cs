@@ -1,4 +1,4 @@
-﻿// Copyright (c) KyraFiles contributors
+// Copyright (c) KyraFiles contributors
 // SPDX-License-Identifier: MPL-2.0
 
 using Windows.Win32;
@@ -62,17 +62,11 @@ namespace KyraFiles.App.Helpers
 
 		private static void Collect()
 		{
-			// When closing to background, perform a compacting collection; otherwise non-blocking optimized collection
-			if (App.AppModel?.IsMainWindowClosed ?? false)
-			{
-				GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
-				GC.WaitForPendingFinalizers();
-				GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true, compacting: true);
-			}
-			else
-			{
-				GC.Collect(GC.MaxGeneration, GCCollectionMode.Optimized, blocking: false);
-			}
+			// Non-blocking collection only: blocking GC + WaitForPendingFinalizers can deadlock with WinUI ReferenceTracker finalizers
+			var mode = (App.AppModel?.IsMainWindowClosed ?? false)
+				? GCCollectionMode.Default
+				: GCCollectionMode.Optimized;
+			GC.Collect(GC.MaxGeneration, mode, blocking: false);
 		}
 	}
 }

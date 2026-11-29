@@ -39,6 +39,9 @@ SetWindowPos
 SetFocus
 SetActiveWindow
 IsIconic
+ShowWindow
+BringWindowToTop
+SwitchToThisWindow
 CopyFileFromApp
 MoveFileFromApp
 DeleteFileFromApp

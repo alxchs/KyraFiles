@@ -343,3 +343,16 @@ Data: 03/11/2026. Decidido por AGY (executora) com aprovação explícita do Ale
 - **Decision:** Opção B. Arquitetura unificada em 64-bit exclusivo.
 - **Reason:** ecossistema moderno Windows opera em x64; simplifica o pipeline de build e elimina duplicação de DLLs nos pacotes.
 - **Consequences:** removidos projetos .Win32.vcxproj; 	ools/Build-Native.ps1 compila apenas x64; fontes renomeados para KyraFilesLauncher.cpp, KyraFilesOpenDialog.*, KyraFilesSaveDialog.*, KyraFilesDialogEvents.*; KyraFiles.App.Server e KyraFiles.App.BackgroundTasks renomeados em assembly, namespace, manifesto e referências; 5 arquivos legados iles-custom.html removidos da documentação e links atualizados para kyrafiles.html.
+
+
+## D-F054-1 — F054 T2c: Leitor de árvore YAML (leitor próprio vs YamlDotNet AOT) — APROVADA (opção A, 28/11/2026)
+
+Data: 28/11/2026. Aberto por AGY ao preparar a Onda 2; **decidido pelo Alexandre em 28/11/2026** ("Pode seguir com leitor próprio de YAML se isso for bom e seguro").
+
+- **Context:** em `docs/specs/F054-technical-preview/tasks.md`, a T2c (árvore YAML) está aberta dependendo da decisão entre adicionar pacote externo (`YamlDotNet` compatível com Native AOT / trimming) ou estender `src/KyraFiles.App/ViewModels/UserControls/Previews/StructuredTreeBuilder.cs` com leitor próprio para prévia de arquivos YAML (já com limite de nós, profundidade e cancelamento).
+- **Problem:** introduzir `YamlDotNet` adiciona dependência NuGet em `Directory.Packages.props` e exige cuidado contra reflection/trimming em Native AOT (`AGENTS.md`); leitor próprio pode não cobrir construções YAML raras (âncoras/aliases complexas).
+- **Options:**
+  - **(A) Escolha conservadora recomendada:** leitor próprio de árvore YAML por indentação em `StructuredTreeBuilder.cs` (estático, zero reflection, zero nova dependência NuGet, respeita o mesmo limite de nós/bytes e cancelamento já testados para JSON/XML).
+  - **(B)** Adicionar `YamlDotNet` configurado com gerador estático/AOT-safe e validar build Release x64 + tamanho de pacote.
+- **Decision:** **Opção (A) APROVADA** — implementar leitor próprio por indentação em `StructuredTreeBuilder.cs`, com testes unitários e sem dependência externa.
+- **Reason:** para prévia estruturada somente-leitura no painel de propriedades (com limite de nós e tamanho), o leitor estático evita risco de AOT/trimming e mantém zero impacto em tamanho de instalador.

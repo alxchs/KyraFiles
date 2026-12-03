@@ -2,7 +2,7 @@
 ; Atende F017: T3, T4, T5 (Instalação modular, isolada, atualizações limpas e reversão de Win+E)
 
 #define MyAppName "KyraFiles"
-#define MyAppVersion "4.3.35"
+#define MyAppVersion "4.3.36"
 #define MyAppPublisher "KyraFiles"
 #define MyAppExeName "KyraFiles.exe"
 #define MyHotkeyExeName "KyraFiles.HotkeyService.exe"
@@ -118,6 +118,8 @@ function AllowSetForegroundWindowNative(dwProcessId: Cardinal): Boolean;
   external 'AllowSetForegroundWindow@user32.dll stdcall';
 function GetTickCountNative(): DWORD;
   external 'GetTickCount@kernel32.dll stdcall';
+function ExpandEnvironmentStringsNative(lpSrc: String; lpDst: String; nSize: DWORD): DWORD;
+  external 'ExpandEnvironmentStringsW@kernel32.dll stdcall';
 
 var
   RegisterOk: Boolean;
@@ -233,6 +235,42 @@ begin
       ' if ($pkgs[0].Version -ne $expectedVer) {' +
       '   throw ''Versao do pacote registrado ('' + $pkgs[0].Version + '') diverge da versao do instalador ('' + $expectedVer + '').'';' +
       ' }' +
+      ' $q = [char]34;' +
+      ' foreach ($pair in @(@(''HKCU:\Software\Classes\Folder\shell\open\command'',''HKCU:\Software\Classes\Folder\shell\open''), @(''HKCU:\Software\Classes\Folder\shell\explore\command'',''HKCU:\Software\Classes\Folder\shell\explore''), @(''HKCU:\Software\Classes\CLSID\{52205fd8-5dfb-447d-801a-d0b52f2e83e1}\shell\opennewwindow\command'',''HKCU:\Software\Classes\CLSID\{52205fd8-5dfb-447d-801a-d0b52f2e83e1}''))) {' +
+      '   if (Test-Path $pair[0]) {' +
+      '     $cmd = (Get-ItemProperty $pair[0] -ErrorAction SilentlyContinue).''(default)'';' +
+      '     if ($cmd -and ($cmd -match ''KyraFiles\.App\.Launcher\.exe|\\WindowsApps\\kyrafiles\.exe'')) {' +
+      '       $trimmed = $cmd.Trim();' +
+      '       $exe = if ($trimmed.StartsWith($q)) { ($trimmed -split $q)[1] } else { ($trimmed -split '' '')[0] };' +
+      '       $exe = [System.Environment]::ExpandEnvironmentVariables($exe);' +
+      '       if (-not (Test-Path $exe)) { Remove-Item $pair[1] -Recurse -Force -ErrorAction SilentlyContinue }' +
+      '     }' +
+      '   }' +
+      ' }' +
+      ' if (Test-Path ''HKCU:\Software\Classes\Directory\shell\openinfiles\command'') {' +
+      '   $cmd = (Get-ItemProperty ''HKCU:\Software\Classes\Directory\shell\openinfiles\command'' -ErrorAction SilentlyContinue).''(default)'';' +
+      '   if ($cmd -and ($cmd -match ''KyraFiles\.App\.Launcher\.exe|\\WindowsApps\\(kyrafiles|files)\.exe'')) {' +
+      '     $trimmed = $cmd.Trim();' +
+      '     $exe = if ($trimmed.StartsWith($q)) { ($trimmed -split $q)[1] } else { ($trimmed -split '' '')[0] };' +
+      '     $exe = [System.Environment]::ExpandEnvironmentVariables($exe);' +
+      '     if (-not (Test-Path $exe)) {' +
+      '       Remove-Item ''HKCU:\Software\Classes\Directory\shell\openinfiles'' -Recurse -Force -ErrorAction SilentlyContinue;' +
+      '       if ((Get-ItemProperty ''HKCU:\Software\Classes\Directory\shell'' -ErrorAction SilentlyContinue).''(default)'' -ieq ''openinfiles'') {' +
+      '         $rk = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey(''Software\Classes\Directory\shell'', $true); if ($rk) { $rk.DeleteValue('''', $false); $rk.Dispose() }' +
+      '       }' +
+      '     }' +
+      '   }' +
+      ' }' +
+      ' foreach ($clsid in @(''HKCU:\Software\Classes\CLSID\{DC1C5A9C-E88A-4DDE-A5A1-60F82A20AEF7}'',''HKCU:\Software\Classes\CLSID\{C0B4E2F3-BA21-4773-8DBA-335EC946EB8B}'')) {' +
+      '   $srv = Join-Path $clsid ''InprocServer32'';' +
+      '   if (Test-Path $srv) {' +
+      '     $rawDll = (Get-ItemProperty $srv -ErrorAction SilentlyContinue).''(default)'';' +
+      '     if ($rawDll) {' +
+      '       $dll = $rawDll.ToString().Trim($q, [char]32);' +
+      '       if (($dll -match ''KyraFiles\.App\.(Open|Save)Dialog'') -and -not (Test-Path ([System.Environment]::ExpandEnvironmentVariables($dll)))) { Remove-Item $clsid -Recurse -Force -ErrorAction SilentlyContinue }' +
+      '     }' +
+      '   }' +
+      ' }' +
       '} catch {' +
       ' [System.IO.File]::WriteAllText(''' + ExpandConstant('{tmp}') + '\appx_register_error.log'', $_.Exception.ToString()); exit 1;' +
       '}';
@@ -255,6 +293,63 @@ begin
   end;
 end;
 
+// Remove o verbo legado Directory\shell\openinfiles somente se o comando for do KyraFiles/Files e o executavel alvo estiver ausente
+procedure RemoveBrokenOwnedOpenInFilesVerb();
+var
+  Cmd, LowerCmd, ExeRaw, ExeExpanded, DefVerb: String;
+  QPos, SpacePos: Integer;
+  Len: DWORD;
+  ExpandOk: Boolean;
+begin
+  if RegQueryStringValue(HKEY_CURRENT_USER, 'Software\Classes\Directory\shell\openinfiles\command', '', Cmd) then
+  begin
+    Cmd := Trim(Cmd);
+    LowerCmd := Lowercase(Cmd);
+    if (Pos('kyrafiles.app.launcher.exe', LowerCmd) > 0) or (Pos('\windowsapps\kyrafiles.exe', LowerCmd) > 0) or (Pos('\windowsapps\files.exe', LowerCmd) > 0) then
+    begin
+      ExeRaw := '';
+      if (Length(Cmd) > 1) and (Cmd[1] = '"') then
+      begin
+        ExeRaw := Copy(Cmd, 2, Length(Cmd) - 1);
+        QPos := Pos('"', ExeRaw);
+        if QPos > 1 then
+          ExeRaw := Copy(ExeRaw, 1, QPos - 1)
+        else
+          ExeRaw := '';
+      end
+      else
+      begin
+        SpacePos := Pos(' ', Cmd);
+        if SpacePos > 0 then
+          ExeRaw := Copy(Cmd, 1, SpacePos - 1)
+        else
+          ExeRaw := Cmd;
+      end;
+
+      // Falha de expansao nunca autoriza apagar: sem caminho confirmado ausente, o verbo fica
+      ExeExpanded := '';
+      ExpandOk := False;
+      if ExeRaw <> '' then
+      begin
+        SetLength(ExeExpanded, 512);
+        Len := ExpandEnvironmentStringsNative(ExeRaw, ExeExpanded, 512);
+        if (Len > 1) and (Len <= 512) then
+        begin
+          SetLength(ExeExpanded, Len - 1);
+          ExpandOk := True;
+        end;
+      end;
+
+      if ExpandOk and (not FileExists(ExeExpanded)) then
+      begin
+        RegDeleteKeyIncludingSubkeys(HKEY_CURRENT_USER, 'Software\Classes\Directory\shell\openinfiles');
+        if RegQueryStringValue(HKEY_CURRENT_USER, 'Software\Classes\Directory\shell', '', DefVerb) and (CompareText(DefVerb, 'openinfiles') = 0) then
+          RegDeleteValue(HKEY_CURRENT_USER, 'Software\Classes\Directory\shell', '');
+      end;
+    end;
+  end;
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   ErrorCode: Integer;
@@ -267,9 +362,13 @@ begin
     RegDeleteKeyIncludingSubkeys(HKEY_CURRENT_USER, 'Software\Classes\Folder\shell\open');
     RegDeleteKeyIncludingSubkeys(HKEY_CURRENT_USER, 'Software\Classes\Folder\shell\explore');
     RegDeleteKeyIncludingSubkeys(HKEY_CURRENT_USER, 'Software\Classes\CLSID\{52205fd8-5dfb-447d-801a-d0b52f2e83e1}');
+    RegDeleteKeyIncludingSubkeys(HKEY_CURRENT_USER, 'Software\Classes\CLSID\{DC1C5A9C-E88A-4DDE-A5A1-60F82A20AEF7}');
+    RegDeleteKeyIncludingSubkeys(HKEY_CURRENT_USER, 'Software\Classes\CLSID\{C0B4E2F3-BA21-4773-8DBA-335EC946EB8B}');
 
     // Purga do pacote legado FilesDev e do registro do pacote AppX KyraFiles
     ShellExec('open', 'powershell.exe', '-NoProfile -NonInteractive -WindowStyle Hidden -Command "Get-AppxPackage FilesDev -ErrorAction SilentlyContinue | Remove-AppxPackage -PreserveApplicationData -ErrorAction SilentlyContinue; Get-AppxPackage -Name *KyraFiles* -ErrorAction SilentlyContinue | Remove-AppxPackage -ErrorAction SilentlyContinue"', '', SW_HIDE, ewWaitUntilTerminated, ErrorCode);
+
+    RemoveBrokenOwnedOpenInFilesVerb();
   end;
 end;
 

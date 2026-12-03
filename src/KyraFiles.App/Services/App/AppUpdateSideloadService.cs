@@ -131,12 +131,18 @@ namespace KyraFiles.App.Services
 		{
 			try
 			{
+				ExplorerWindowRedirector.CleanupBrokenDefaultRegistrations();
+
 				var destFolderPath = Path.Combine(UserDataPaths.GetDefault().LocalAppData, "KyraFiles");
 				var destExeFilePath = Path.Combine(destFolderPath, "KyraFiles.App.Launcher.exe");
 				var branchFilePath = Path.Combine(destFolderPath, "Branch.txt");
 
 				// If KyraFiles.App.Launcher.exe doesn't exist, no need to update it.
 				if (!File.Exists(destExeFilePath))
+					return;
+
+				var bundledLauncherPath = Path.Combine(Package.Current.InstalledLocation.Path, "Assets", "KyraFilesOpenDialog", "KyraFiles.App.Launcher.exe");
+				if (!File.Exists(bundledLauncherPath))
 					return;
 
 				// Check if the launcher file is associated with the current branch of the app.

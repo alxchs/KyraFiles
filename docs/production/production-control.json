@@ -8,22 +8,22 @@
     "status": "active",
     "migration_status": "migrated",
     "baseline_at": "2026-11-13T19:25:28.2663438-03:00",
-    "last_updated_at": "2026-11-29T13:04:24.3688257-03:00",
-    "last_updated_by": "agy"
+    "last_updated_at": "2026-12-03T18:37:54.0464897-03:00",
+    "last_updated_by": "claude"
   },
   "summary": {
-    "spec_count": 80,
+    "spec_count": 82,
     "task_count": null,
     "status_counts": {
       "cancelled": 1,
       "completed": 66,
       "in_progress": 1,
-      "in_validation": 8,
+      "in_validation": 10,
       "not_started": 4
     },
-    "total_points": 372,
+    "total_points": 379,
     "completed_points_equivalent": 273,
-    "remaining_points": 86,
+    "remaining_points": 93,
     "original_estimate_hours": null,
     "current_estimate_hours": null,
     "actual_hours": null,
@@ -3429,20 +3429,147 @@
       "owner": "claude",
       "created_at": "2026-11-27T06:06:00.4440706-03:00",
       "depends_on": []
+    },
+    {
+      "id": "SPEC-0081",
+      "legacy_ids": [
+        "F097"
+      ],
+      "title": "mostrar na pasta abre no kyrafiles",
+      "type": "bugfix",
+      "state": "in_validation",
+      "category": "em_andamento",
+      "points": 2,
+      "points_confidence": "low",
+      "points_note": "estimativa retroativa pelo tamanho da entrega (1 commit); nao e horas",
+      "hours": {
+        "original": null,
+        "current": null,
+        "actual": null,
+        "remaining": null
+      },
+      "progress": "not_calculable",
+      "evidence": [
+        {
+          "ref": "c92dd180d",
+          "type": "commit",
+          "note": "fix(f097) na main (e origin/main) com bump v4.3.35.0; T1/T2 marcadas no tasks.md; build Release x64 sem erro conforme tasks.md"
+        },
+        {
+          "ref": "docs/specs/F097-show-in-folder-redirect/tasks.md",
+          "type": "doc",
+          "note": "T3 (prova manual AC-1 no navegador com build instalado) aberta"
+        }
+      ],
+      "blockers": [
+        {
+          "text": "AC-1 sem prova: T3 (Mostrar na pasta no navegador, build instalado) NOT TESTED. A entrega causou a regressao tratada na F098 (.reg apontando para Launcher.exe ausente)",
+          "kind": "evidence",
+          "since": "2026-11-29"
+        }
+      ],
+      "source_files": [
+        "docs/specs/F097-show-in-folder-redirect/spec.md",
+        "docs/specs/F097-show-in-folder-redirect/plan.md",
+        "docs/specs/F097-show-in-folder-redirect/tasks.md"
+      ],
+      "migration_status": "migrated",
+      "owner": "claude",
+      "created_at": "2026-12-03T18:37:51.4943891-03:00",
+      "depends_on": []
+    },
+    {
+      "id": "SPEC-0082",
+      "legacy_ids": [
+        "F098"
+      ],
+      "title": "correcao do gerenciador padrao e protecao dos dialogos de arquivo",
+      "type": "bugfix",
+      "state": "in_validation",
+      "category": "em_andamento",
+      "points": 5,
+      "points_confidence": "low",
+      "points_note": "estimativa retroativa pelo tamanho da entrega (4 commits, 10 arquivos, +399/-32 linhas vs main); nao e horas",
+      "hours": {
+        "original": null,
+        "current": null,
+        "actual": null,
+        "remaining": null
+      },
+      "progress": "not_calculable",
+      "evidence": [
+        {
+          "ref": "4a735026e",
+          "type": "commit",
+          "note": "fix(f098) alias kyrafiles registrado e auto-reparo; so na branch feature/f098-default-manager-dialogs, fora da main"
+        },
+        {
+          "ref": "834cf933e",
+          "type": "commit",
+          "note": "A1: limpeza explore/CLSID condicional (so na branch)"
+        },
+        {
+          "ref": "c431bb1ca",
+          "type": "commit",
+          "note": "A2: openinfiles so com dono e alvo ausente (so na branch)"
+        },
+        {
+          "ref": "5be2baa2e",
+          "type": "commit",
+          "note": "fix do valor padrao de Directory\\shell no setup (so na branch)"
+        },
+        {
+          "ref": "docs/specs/F098-fix-default-manager-and-dialogs/RELATORIO.md",
+          "type": "doc",
+          "note": "relatorio da AGY: matriz isolada com WinR/Explore/OpenDlg OK, check-legacy-names APROVADO, Gate F021 verde; NAO reverificado nesta reconciliacao (INFERRED)"
+        }
+      ],
+      "blockers": [
+        {
+          "text": "spec.md ainda em Status PROPOSTA com tasks T1-T5 marcadas e codigo pronto (portao SDD pulado sob regra de urgencia); aprovar ou registrar excecao",
+          "kind": "process",
+          "since": "2026-12-03"
+        },
+        {
+          "text": "Pendentes: auditoria F098-AUDIT-AGY (instalador/ExpandEnvironmentStringsNative), F098-A3-UIA (Configuracoes > Avancado), DISCOVERY do Unset.reg/desinstalador; branch nao integrada na main e v4.3.35.0 publicada segue com a regressao",
+          "kind": "evidence",
+          "since": "2026-12-03"
+        }
+      ],
+      "source_files": [
+        "docs/specs/F098-fix-default-manager-and-dialogs/spec.md",
+        "docs/specs/F098-fix-default-manager-and-dialogs/plan.md",
+        "docs/specs/F098-fix-default-manager-and-dialogs/tasks.md",
+        "docs/specs/F098-fix-default-manager-and-dialogs/RELATORIO.md"
+      ],
+      "migration_status": "migrated",
+      "owner": "claude",
+      "created_at": "2026-12-03T18:37:51.4943891-03:00",
+      "depends_on": [
+        "SPEC-0081"
+      ]
     }
   ],
   "dependencies": [],
   "alerts": [
-    {
-      "text": "12 SPECs em in_validation sem homologacao completa por AC-n (11 homologaveis; F035 aguarda confirmacao AC-5 no desktop Default e T4/T5 AC-4)",
-      "severity": "warning"
-    },
     {
       "text": "Branch feature/f035-ac1-ac5-fix corrigiu deadlock GC, AC-1 (20/20 PASS), AC-2/AC-3 (PASS) e AC-5 TopoZ=True; falta confirmacao AC-5 em InputDesktop Default antes de integrar na main",
       "severity": "info"
     },
     {
       "text": "depends_on mapeado em 10/80 SPECs com fonte escrita; 70/80 seguem nao mapeadas; 78/80 sem progress em 4 dimensoes e 80/80 sem horas medidas (confianca low)",
+      "severity": "info"
+    },
+    {
+      "text": "10 SPECs em in_validation (SPEC-0014/0031/0055/0056/0058/0059/0070/0079/0081/0082 e SPEC-0050 em in_progress); nenhuma homologada por AC-n completo",
+      "severity": "warning"
+    },
+    {
+      "text": "v4.3.35.0 (F097) publicada com regressao: Win+R/explore falham (CO_E_APPNOTFOUND) e dialogos Abrir/Salvar com CLSID orfao; correcao F098 so na branch feature/f098-default-manager-dialogs (4 commits, fora da main)",
+      "severity": "warning"
+    },
+    {
+      "text": "SPEC-0070 AC-5 FAIL segue aberto: RedirectActivationToAsync(...).Wait() sem timeout em Program.cs (RedirectActivationTo); correcao da F035 (cabddf0aa) ainda fora da main",
       "severity": "info"
     }
   ],
@@ -3453,7 +3580,7 @@
     }
   ],
   "audit": {
-    "last_incremental_audit_at": "2026-11-28T20:05:17.6520273-03:00",
+    "last_incremental_audit_at": "2026-12-03T18:37:51.4943891-03:00",
     "last_full_audit_at": "2026-11-13T19:25:28.2663438-03:00",
     "unreconciled_changes": 1,
     "evidence_coverage_percent": null

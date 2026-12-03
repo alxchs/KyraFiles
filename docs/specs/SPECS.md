@@ -1,25 +1,25 @@
 # SPECS (indice mestre)
 
-Gerado automaticamente a partir de `docs/production/production-control.json` (protocolo v2) em 2026-11-29T13:04:24.3688257-03:00 via `tools/Sync-ProductionDocs.ps1`. Nao editar a mao.
+Gerado automaticamente a partir de `docs/production/production-control.json` (protocolo v2) em 2026-12-03T18:37:54.0464897-03:00 via `tools/Sync-ProductionDocs.ps1`. Nao editar a mao.
 
 ```json
 {
-  "total_specs": 80,
-  "total_pontos": 372,
+  "total_specs": 82,
+  "total_pontos": 379,
   "finalizadas": {
     "quantidade": 66,
     "pontos": 273,
-    "percentual": 73.4
+    "percentual": 72.0
   },
   "em_andamento": {
-    "quantidade": 9,
-    "pontos": 54,
-    "percentual": 14.5
+    "quantidade": 11,
+    "pontos": 61,
+    "percentual": 16.1
   },
   "fila": {
     "quantidade": 4,
     "pontos": 32,
-    "percentual": 8.6
+    "percentual": 8.4
   },
   "dependendo_alexandre": {
     "quantidade": 0,
@@ -34,7 +34,7 @@ Gerado automaticamente a partir de `docs/production/production-control.json` (pr
   "invalidas": {
     "quantidade": 1,
     "pontos": 13,
-    "percentual": 3.5
+    "percentual": 3.4
   }
 }
 ```
@@ -43,18 +43,18 @@ Gerado automaticamente a partir de `docs/production/production-control.json` (pr
 
 | Categoria | Specs | Pontos | % |
 |---|--:|--:|--:|
-| finalizadas | 66 | 273 | 73.4 |
-| em_andamento | 9 | 54 | 14.5 |
-| fila | 4 | 32 | 8.6 |
+| finalizadas | 66 | 273 | 72.0 |
+| em_andamento | 11 | 61 | 16.1 |
+| fila | 4 | 32 | 8.4 |
 | dependendo_alexandre | 0 | 0 | 0.0 |
 | impedidas | 0 | 0 | 0.0 |
-| invalidas | 1 | 13 | 3.5 |
+| invalidas | 1 | 13 | 3.4 |
 
 ## Agrupamento
 
 **finalizadas (66)**: F002, F003, F004, F005, F006, F008, F009, F010, F011, F012, F013, F014, F018, F019, F020, F021, F022, F023, F024, F026, F027, F028, F029, F030, F031, F032, F033, F034, F036, F037, F038, F040, F042, F043, F044, F045, F047, F048, F049, F051, F052, F053, F055, F056, F057, F058, F062, F067, F068, F069, F070, F071, F072, F081, F082, F083, F084, F087, F088, F089, F090, F091, F093, F092, F094, F096
 
-**em_andamento (9)**: F017, F035, F054, F060, F061, F063, F065, F086, F095
+**em_andamento (11)**: F017, F035, F054, F060, F061, F063, F065, F086, F095, F097, F098
 
 **fila (4)**: F039, F041, F046, F050
 
@@ -148,3 +148,5 @@ Gerado automaticamente a partir de `docs/production/production-control.json` (pr
 | SPEC-0078 | F094 | busca everything escopo global e historico de buscas | 5 | completed | finalizadas | claude/agy | - |
 | SPEC-0079 | F095 | unificacao do protocolo kyrafiles, purga do pacote legado e correcoes da auditoria v4.3.33 | 5 | in_validation | em_andamento | agy | f191572b0, a6fc46b0b |
 | SPEC-0080 | F096 | testes de medicao nao gravam evidencia no repositorio sem KYRAFILES_WRITE_EVIDENCE=1; CSV em cultura invariante | 1 | completed | finalizadas | claude | - |
+| SPEC-0081 | F097 | mostrar na pasta abre no kyrafiles | 2 | in_validation | em_andamento | claude | c92dd180d |
+| SPEC-0082 | F098 | correcao do gerenciador padrao e protecao dos dialogos de arquivo | 5 | in_validation | em_andamento | claude | 4a735026e, 834cf933e, c431bb1ca, 5be2baa2e |

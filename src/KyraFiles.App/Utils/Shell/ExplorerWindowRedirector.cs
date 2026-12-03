@@ -4,6 +4,7 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Win32;
 using System.Collections.Concurrent;
+using System.IO;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
@@ -316,16 +317,156 @@ namespace KyraFiles.App.Utils.Shell
 			return new ReadOnlySpan<char>(className, length).SequenceEqual("CabinetWClass");
 		}
 
+		private const string DefaultExplorerClsidSubkey = @"SOFTWARE\Classes\CLSID\{52205fd8-5dfb-447d-801a-d0b52f2e83e1}";
+		private const string OpenDialogClsidSubkey = @"SOFTWARE\Classes\CLSID\{DC1C5A9C-E88A-4DDE-A5A1-60F82A20AEF7}";
+		private const string SaveDialogClsidSubkey = @"SOFTWARE\Classes\CLSID\{C0B4E2F3-BA21-4773-8DBA-335EC946EB8B}";
+
 		/// <summary>
-		/// Whether folders open in KyraFiles: through the launcher (Settings) or the app alias (installer task).
+		/// Whether folders open in KyraFiles through an existing launcher or app execution alias.
 		/// </summary>
 		public static bool IsDefaultFileManager()
 		{
 			using var subkey = Registry.ClassesRoot.OpenSubKey(@"Folder\shell\open\command");
-			var command = subkey?.GetValue(string.Empty) as string;
+			return IsCommandTargetPresent(subkey?.GetValue(string.Empty) as string);
+		}
+
+		/// <summary>
+		/// Removes user shell or dialog COM overrides owned by KyraFiles when their target binary is missing.
+		/// </summary>
+		public static void CleanupBrokenDefaultRegistrations()
+			=> CleanupDefaultRegistrations(onlyWhenTargetMissing: true);
+
+		/// <summary>
+		/// Removes user shell overrides owned by KyraFiles when disabling default file manager integration.
+		/// </summary>
+		public static void RemoveOwnedDefaultRegistrations()
+			=> CleanupDefaultRegistrations(onlyWhenTargetMissing: false);
+
+		private static void CleanupDefaultRegistrations(bool onlyWhenTargetMissing)
+		{
+			CleanupCommandSubkey(@"SOFTWARE\Classes\Folder\shell\open\command", @"SOFTWARE\Classes\Folder\shell\open", onlyWhenTargetMissing);
+			CleanupCommandSubkey(@"SOFTWARE\Classes\Folder\shell\explore\command", @"SOFTWARE\Classes\Folder\shell\explore", onlyWhenTargetMissing);
+			CleanupCommandSubkey($@"{DefaultExplorerClsidSubkey}\shell\opennewwindow\command", DefaultExplorerClsidSubkey, onlyWhenTargetMissing);
+
+			// Legacy "openinfiles" verb (75f135ae1/11346717f wrote \WindowsApps\files.exe): only removed when owned by KyraFiles or Files and target is missing.
+			SafetyExtensions.IgnoreExceptions(() =>
+			{
+				const string verbSubkey = @"SOFTWARE\Classes\Directory\shell\openinfiles";
+				using (var verbCommand = Registry.CurrentUser.OpenSubKey($@"{verbSubkey}\command"))
+				{
+					var command = verbCommand?.GetValue(string.Empty) as string;
+					if (!IsOwnedOpenInFilesCommand(command))
+						return;
+
+					if (TryExtractExecutablePath(command!) is { } executablePath && File.Exists(executablePath))
+						return;
+				}
+
+				Registry.CurrentUser.DeleteSubKeyTree(verbSubkey, throwOnMissingSubKey: false);
+
+				using var dirShell = Registry.CurrentUser.OpenSubKey(@"SOFTWARE\Classes\Directory\shell", writable: true);
+				if (string.Equals(dirShell?.GetValue(string.Empty) as string, "openinfiles", StringComparison.OrdinalIgnoreCase))
+					dirShell!.DeleteValue(string.Empty, throwOnMissingValue: false);
+			});
+
+			CleanupDialogClsidIfMissing(OpenDialogClsidSubkey);
+			CleanupDialogClsidIfMissing(SaveDialogClsidSubkey);
+		}
+
+		/// <summary>
+		/// Removes per-user file dialog CLSID overrides directly when COM unregistration is unavailable.
+		/// </summary>
+		public static void RemoveOpenFileDialogRegistrations()
+		{
+			SafetyExtensions.IgnoreExceptions(() =>
+			{
+				Registry.CurrentUser.DeleteSubKeyTree(OpenDialogClsidSubkey, throwOnMissingSubKey: false);
+				Registry.CurrentUser.DeleteSubKeyTree(SaveDialogClsidSubkey, throwOnMissingSubKey: false);
+			});
+		}
+
+		private static bool IsKyraFilesCommand(string? command)
+		{
 			return !string.IsNullOrEmpty(command) &&
 				(command.Contains("KyraFiles.App.Launcher.exe", StringComparison.OrdinalIgnoreCase) ||
 				command.Contains(@"\WindowsApps\kyrafiles.exe", StringComparison.OrdinalIgnoreCase));
+		}
+
+		private static bool IsOwnedOpenInFilesCommand(string? command)
+		{
+			return IsKyraFilesCommand(command) ||
+				(!string.IsNullOrEmpty(command) && command.Contains(@"\WindowsApps\files.exe", StringComparison.OrdinalIgnoreCase));
+		}
+
+		private static bool IsCommandTargetPresent(string? command)
+		{
+			return IsKyraFilesCommand(command) &&
+				TryExtractExecutablePath(command!) is { } executablePath &&
+				File.Exists(executablePath);
+		}
+
+		private static string? TryExtractExecutablePath(string command)
+		{
+			var trimmed = command.Trim();
+			if (string.IsNullOrEmpty(trimmed))
+				return null;
+
+			string rawPath;
+			if (trimmed[0] == '"')
+			{
+				var closingQuote = trimmed.IndexOf('"', 1);
+				if (closingQuote <= 1)
+					return null;
+
+				rawPath = trimmed[1..closingQuote];
+			}
+			else
+			{
+				var firstSpace = trimmed.IndexOf(' ');
+				rawPath = firstSpace > 0 ? trimmed[..firstSpace] : trimmed;
+			}
+
+			var expanded = Environment.ExpandEnvironmentVariables(rawPath.Trim());
+			return string.IsNullOrEmpty(expanded) ? null : expanded;
+		}
+
+		private static void CleanupCommandSubkey(string commandSubkey, string deleteSubtree, bool onlyWhenTargetMissing)
+		{
+			SafetyExtensions.IgnoreExceptions(() =>
+			{
+				using var key = Registry.CurrentUser.OpenSubKey(commandSubkey);
+				var command = key?.GetValue(string.Empty) as string;
+				if (IsKyraFilesCommand(command) && (!onlyWhenTargetMissing || !IsCommandTargetPresent(command)))
+					Registry.CurrentUser.DeleteSubKeyTree(deleteSubtree, throwOnMissingSubKey: false);
+			});
+		}
+
+		private static void CleanupDialogClsidIfMissing(string clsidSubkey)
+		{
+			SafetyExtensions.IgnoreExceptions(() =>
+			{
+				using var clsidKey = Registry.CurrentUser.OpenSubKey(clsidSubkey);
+				if (clsidKey is null)
+					return;
+
+				using var serverKey = clsidKey.OpenSubKey("InprocServer32");
+				var dllRaw = (serverKey?.GetValue(string.Empty) as string)?.Trim().Trim('"');
+				if (string.IsNullOrEmpty(dllRaw))
+					return;
+
+				var clsidName = clsidKey.GetValue(string.Empty) as string ?? string.Empty;
+				var isOwnedByApp =
+					clsidName.Contains("KyraFiles", StringComparison.OrdinalIgnoreCase) ||
+					dllRaw.Contains("KyraFiles.App.OpenDialog", StringComparison.OrdinalIgnoreCase) ||
+					dllRaw.Contains("KyraFiles.App.SaveDialog", StringComparison.OrdinalIgnoreCase);
+
+				if (!isOwnedByApp)
+					return;
+
+				var expanded = Environment.ExpandEnvironmentVariables(dllRaw);
+				if (!File.Exists(expanded))
+					Registry.CurrentUser.DeleteSubKeyTree(clsidSubkey, throwOnMissingSubKey: false);
+			});
 		}
 
 		private static void Restore(nint window, int extendedStyle)

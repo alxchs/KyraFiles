@@ -1,6 +1,6 @@
 # SPEC-INDEX
 
-Gerado de `production-control.json` em 2026-11-29T13:04:24.3688257-03:00 via `tools/Sync-ProductionDocs.ps1`. Mapa SPEC -> ID legado.
+Gerado de `production-control.json` em 2026-12-03T18:37:54.0464897-03:00 via `tools/Sync-ProductionDocs.ps1`. Mapa SPEC -> ID legado.
 
 | SPEC | Legado | Titulo | Estado | Categoria | Pts |
 |---|---|---|---|---|--:|
@@ -84,3 +84,5 @@ Gerado de `production-control.json` em 2026-11-29T13:04:24.3688257-03:00 via `to
 | SPEC-0078 | F094 | busca everything escopo global e historico de buscas | completed | finalizadas | 5 |
 | SPEC-0079 | F095 | unificacao do protocolo kyrafiles, purga do pacote legado e correcoes da auditoria v4.3.33 | in_validation | em_andamento | 5 |
 | SPEC-0080 | F096 | testes de medicao nao gravam evidencia no repositorio sem KYRAFILES_WRITE_EVIDENCE=1; CSV em cultura invariante | completed | finalizadas | 1 |
+| SPEC-0081 | F097 | mostrar na pasta abre no kyrafiles | in_validation | em_andamento | 2 |
+| SPEC-0082 | F098 | correcao do gerenciador padrao e protecao dos dialogos de arquivo | in_validation | em_andamento | 5 |

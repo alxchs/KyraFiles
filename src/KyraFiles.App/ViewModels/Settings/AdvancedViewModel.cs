@@ -52,6 +52,8 @@ namespace KyraFiles.App.ViewModels.Settings
 			// Make sure IsSetAsDefaultFileManager is updated
 			await Task.Yield();
 
+			ExplorerWindowRedirector.CleanupBrokenDefaultRegistrations();
+
 			if (IsSetAsDefaultFileManager == DetectIsSetAsDefaultFileManager())
 				return;
 
@@ -66,19 +68,17 @@ namespace KyraFiles.App.ViewModels.Settings
 			var dataPath = Environment.ExpandEnvironmentVariables("%LocalAppData%\\KyraFiles");
 			if (IsSetAsDefaultFileManager)
 			{
-				var sourcePath = Path.Combine(destFolder, "*");
-				var branchPath = Path.Combine(dataPath, "Branch.txt");
-				var command = $"-command \"New-Item -Force -Path {Win32Helper.ToPowerShellStringLiteral(dataPath)} -ItemType Directory; Copy-Item -Filter *.* -Path {Win32Helper.ToPowerShellStringLiteral(sourcePath)} -Recurse -Force -Destination {Win32Helper.ToPowerShellStringLiteral(dataPath)}; 'kyrafiles' | Out-File -Encoding utf8 -Force -FilePath {Win32Helper.ToPowerShellStringLiteral(branchPath)}\"";
-				if (!await Win32Helper.RunPowershellCommandAsync(command, PowerShellExecutionOptions.Hidden))
+				var aliasPath = Environment.ExpandEnvironmentVariables(@"%LocalAppData%\Microsoft\WindowsApps\kyrafiles.exe");
+				if (!File.Exists(aliasPath))
 				{
-					// Error copying files
+					App.Logger.LogWarning("Cannot set KyraFiles as default file manager because {AliasPath} does not exist.", aliasPath);
 					await DetectResult();
 					return;
 				}
 			}
 			else
 			{
-				await Win32Helper.RunPowershellCommandAsync($"-command \"Remove-Item -LiteralPath {Win32Helper.ToPowerShellStringLiteral(dataPath)} -Recurse -Force\"", PowerShellExecutionOptions.Hidden);
+				RemoveLauncherArtifacts(dataPath);
 			}
 
 			try
@@ -93,7 +93,23 @@ namespace KyraFiles.App.ViewModels.Settings
 				App.Logger.LogWarning(ex, "Error importing default file manager registry file");
 			}
 
+			if (!IsSetAsDefaultFileManager)
+				ExplorerWindowRedirector.RemoveOwnedDefaultRegistrations();
+
 			await DetectResult();
+		}
+
+		private static void RemoveLauncherArtifacts(string dataPath)
+		{
+			if (!Directory.Exists(dataPath))
+				return;
+
+			string[] patterns = ["KyraFiles.App.Launcher.exe", "*.dll", "*.reg", "Branch.txt"];
+			foreach (var pattern in patterns)
+			{
+				foreach (var file in Directory.GetFiles(dataPath, pattern))
+					SafetyExtensions.IgnoreExceptions(() => File.Delete(file), App.Logger);
+			}
 		}
 
 		private Task DetectResult()
@@ -128,6 +144,12 @@ namespace KyraFiles.App.ViewModels.Settings
 			{
 				// KyraFiles: only the DLLs built for this machine exist (see tools/Build-Native.ps1)
 				string[] dialogDlls = ["KyraFiles.App.OpenDialog64.dll", "KyraFiles.App.SaveDialog64.dll"];
+				if (IsSetAsOpenFileDialog && !dialogDlls.Any(d => File.Exists(Path.Combine(destFolder, d))))
+				{
+					App.Logger.LogWarning("Cannot enable custom file dialogs because dialog DLLs were not found in {Folder}.", destFolder);
+					goto DetectResult;
+				}
+
 				foreach (var dll in dialogDlls)
 				{
 					var dllPath = Path.Combine(destFolder, dll);
@@ -135,10 +157,16 @@ namespace KyraFiles.App.ViewModels.Settings
 						continue;
 
 					using var regProc = Process.Start("regsvr32.exe", @$"/s /n {(!IsSetAsOpenFileDialog ? "/u" : "")} /i:user ""{dllPath}""");
-					await regProc.WaitForExitAsync();
-					if (regProc.ExitCode != 0)
-						App.Logger.LogWarning("regsvr32 failed for {Dll} with exit code {ExitCode}", dll, regProc.ExitCode);
+					if (regProc is not null)
+					{
+						await regProc.WaitForExitAsync();
+						if (regProc.ExitCode != 0)
+							App.Logger.LogWarning("regsvr32 failed for {Dll} with exit code {ExitCode}", dll, regProc.ExitCode);
+					}
 				}
+
+				if (!IsSetAsOpenFileDialog)
+					ExplorerWindowRedirector.RemoveOpenFileDialogRegistrations();
 			}
 			catch (Exception ex)
 			{

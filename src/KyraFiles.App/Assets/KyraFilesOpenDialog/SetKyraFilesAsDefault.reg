@@ -1,27 +1,14 @@
 Windows Registry Editor Version 5.00
 
-; Set Default (new)
+; Set Default via registered WindowsApps execution alias
 [HKEY_CURRENT_USER\SOFTWARE\Classes\Folder\shell\open\command]
 @=hex(2):22,00,25,00,4c,00,4f,00,43,00,41,00,4c,00,41,00,50,00,50,00,44,00,41,00,54,\
-  00,41,00,25,00,5c,00,4b,00,79,00,72,00,61,00,46,00,69,00,6c,00,65,00,73,00,\
-  5c,00,4b,00,79,00,72,00,61,00,46,00,69,00,6c,00,65,00,73,00,2e,00,41,00,70,\
-  00,70,00,2e,00,4c,00,61,00,75,00,6e,00,63,00,68,00,65,00,72,00,2e,00,65,00,\
+  00,41,00,25,00,5c,00,4d,00,69,00,63,00,72,00,6f,00,73,00,6f,00,66,00,74,00,\
+  5c,00,57,00,69,00,6e,00,64,00,6f,00,77,00,73,00,41,00,70,00,70,00,73,00,\
+  5c,00,6b,00,79,00,72,00,61,00,66,00,69,00,6c,00,65,00,73,00,2e,00,65,00,\
   78,00,65,00,22,00,20,00,22,00,25,00,31,00,22,00,00,00
 "DelegateExecute"=""
 
-[HKEY_CURRENT_USER\SOFTWARE\Classes\Folder\shell\explore\command]
-@=hex(2):22,00,25,00,4c,00,4f,00,43,00,41,00,4c,00,41,00,50,00,50,00,44,00,41,00,54,\
-  00,41,00,25,00,5c,00,4b,00,79,00,72,00,61,00,46,00,69,00,6c,00,65,00,73,00,\
-  5c,00,4b,00,79,00,72,00,61,00,46,00,69,00,6c,00,65,00,73,00,2e,00,41,00,70,\
-  00,70,00,2e,00,4c,00,61,00,75,00,6e,00,63,00,68,00,65,00,72,00,2e,00,65,00,\
-  78,00,65,00,22,00,20,00,22,00,25,00,31,00,22,00,00,00
-"DelegateExecute"=""
-
-; Set Win+E
-[HKEY_CURRENT_USER\SOFTWARE\Classes\CLSID\{52205fd8-5dfb-447d-801a-d0b52f2e83e1}\shell\opennewwindow\command]
-@=hex(2):22,00,25,00,4c,00,4f,00,43,00,41,00,4c,00,41,00,50,00,50,00,44,00,41,00,54,\
-  00,41,00,25,00,5c,00,4b,00,79,00,72,00,61,00,46,00,69,00,6c,00,65,00,73,00,\
-  5c,00,4b,00,79,00,72,00,61,00,46,00,69,00,6c,00,65,00,73,00,2e,00,41,00,70,\
-  00,70,00,2e,00,4c,00,61,00,75,00,6e,00,63,00,68,00,65,00,72,00,2e,00,65,00,\
-  78,00,65,00,22,00,00,00
-"DelegateExecute"=""
+; Stale KyraFiles overrides (explore\command, CLSID {52205fd8-...}) are removed in code,
+; only when owned by KyraFiles with a missing target: ExplorerWindowRedirector.CleanupBrokenDefaultRegistrations.
+; A .reg cannot delete conditionally and would wipe third-party file managers' Win+E overrides.
